@@ -48,3 +48,4 @@ jobs:
           git fetch origin "${BASE_REF}"
           bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "origin/${BASE_REF}"
           bash "${RUNNER_TEMP}/trusted-scripts/assert-commit-paths.sh" "origin/${BASE_REF}" HEAD
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-final-newline.sh" "origin/${BASE_REF}" HEAD

@@ -30,7 +30,7 @@ deny rules are public and auditable. A run is constrained by:
 - an edit-only agent started with `env -i` and only `CURSOR_API_KEY`
 - deny rules for `git`, `gh`, `sudo`, `curl`, `wget`, `ssh`, and protected paths
 - trusted guard scripts copied from the base commit
-- a secret scan, path assertions, and a dedicated branch prefix
+- a secret scan, path assertions, a final-newline check, and a dedicated branch prefix
 - a `verify_patch` job that re-applies the patch on a clean checkout
 - a `publish` job that is the only job with contents and pull-request write access
 

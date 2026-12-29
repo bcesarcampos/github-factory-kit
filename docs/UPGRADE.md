@@ -20,6 +20,13 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.1.0 to 0.1.1
+
+This is a plain kit-owned file update. `upgrade.sh` adds
+`.factory/scripts/assert-final-newline.sh` and updates the Factory workflows,
+`implement-rounds.sh`, `write-prompt.sh`, `VERSION`, and `MANIFEST`.
+Repo-owned files stay unchanged. No config keys change.
+
 ## What upgrade changes
 
 Kit-owned files:

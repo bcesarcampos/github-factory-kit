@@ -243,6 +243,7 @@ jobs:
           bash "${RUNNER_TEMP}/trusted-scripts/assert-patch-paths.sh" "${RUNNER_TEMP}/factory-run/factory.patch"
           git apply --index "${RUNNER_TEMP}/factory-run/factory.patch"
           bash "${RUNNER_TEMP}/trusted-scripts/assert-protected-paths.sh" "${BASE_SHA}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-final-newline.sh" "${BASE_SHA}" HEAD
           bash "${RUNNER_TEMP}/trusted-scripts/secret-scan-diff.sh" "${BASE_SHA}"
       - name: Verify patched tree without secrets
         run: |

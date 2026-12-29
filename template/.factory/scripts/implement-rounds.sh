@@ -47,6 +47,7 @@ while [[ "${round}" -le "${MAX_AGENT_ROUNDS}" ]]; do
   (
     factory_unset_secrets
     bash "${TRUSTED_DIR}/assert-protected-paths.sh" "${BASE_SHA}"
+    bash "${TRUSTED_DIR}/assert-final-newline.sh" "${BASE_SHA}" HEAD
     bash "${TRUSTED_DIR}/run-verify.sh"
   ) > "${verify_log}" 2>&1
   verify_status=$?
@@ -69,6 +70,7 @@ fi
 
 factory_unset_secrets
 bash "${TRUSTED_DIR}/assert-protected-paths.sh" "${BASE_SHA}"
+bash "${TRUSTED_DIR}/assert-final-newline.sh" "${BASE_SHA}" HEAD
 bash "${TRUSTED_DIR}/secret-scan-diff.sh" "${BASE_SHA}"
 
 if git diff --quiet "${BASE_SHA}" && [[ -z "$(git ls-files --others --exclude-standard)" ]]; then
