@@ -123,6 +123,8 @@ jobs:
           BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
         run: |
           set -euo pipefail
+          # Checkout uses persist-credentials: false, so this ls-remote
+          # authenticates with GITHUB_TOKEN for this command only.
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
           echo "::add-mask::${auth}"
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
@@ -305,6 +307,9 @@ jobs:
         run: |
           set -euo pipefail
           bash "${RUNNER_TEMP}/trusted-scripts/assert-safe-branch.sh" "${BRANCH}"
+          # Checkout uses persist-credentials: false. This is the only git
+          # push in the Factory workflows, and it authenticates with
+          # GITHUB_TOKEN for this command only.
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
           echo "::add-mask::${auth}"
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \

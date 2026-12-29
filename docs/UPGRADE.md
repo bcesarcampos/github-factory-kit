@@ -20,6 +20,18 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.1.1 to 0.1.2
+
+`upgrade.sh` updates `.github/workflows/factory-verify.yml`,
+`.github/workflows/factory.yml`, `VERSION`, and `MANIFEST`. Repo-owned files
+stay unchanged.
+
+Factory verify no longer runs `git fetch` after checkout. Private repositories
+need this: checkout sets `persist-credentials: false`, so a later fetch has no
+credentials. The Factory PR guard copies trusted scripts and asserts paths
+against `github.event.pull_request.base.sha`. Keep `fetch-depth: 0` on that
+job so the base commit is present locally.
+
 ## 0.1.0 to 0.1.1
 
 `upgrade.sh` adds `.factory/scripts/assert-final-newline.sh` and updates the

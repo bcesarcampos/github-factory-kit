@@ -1,6 +1,6 @@
 # github-factory-kit manifest. sha256  path
 # Kit-owned files only. Repo-owned files are omitted.
-80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c  .factory/VERSION
+297b50f08386d3521f8fdaf2f78eb8d9d0acdf452d2e61596905fba37208c792  .factory/VERSION
 59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
 060111deaf4e7087496faf83158da40c9173fdcc7ba39509ae55305063d57f11  .factory/scripts/assert-final-newline.sh
 4e5aee16987f38b1a07aaa767f583172e69b5c9d39ec27ed3e531e80bf0bd19f  .factory/scripts/assert-patch-paths.sh
@@ -20,5 +20,5 @@ ab191937c5e31c1972cac071cac6edab38451bc1a72eca419f23407b40552604  .factory/scrip
 24d2479df27e7c6c785cc237b20df95e978542d4e2a1163f65b38600fa971015  .factory/scripts/write-agent-config.sh
 6f93fb33cacc09636695b259f61cb9372890043fb4c109525f7a2e701bc96197  .factory/scripts/write-prompt.sh
 5b033906568c164ffea6b7a90c8de2ec1ec6ff9f9b2d6fec257d92b31a283df7  .github/ISSUE_TEMPLATE/factory-task.md
-b87a7aa14bad6a02b2cf19a224183ea906aa3a762ddafde52583be1c2d33c69b  .github/workflows/factory-verify.yml
-215cd231a6f2f6cfc2d2ef8694b96952b7ae38b6955a17a3cc30108e43a7234f  .github/workflows/factory.yml
+97e84a9ecfeb95aeac6d1adf653a2136bbb0736846ee0ef5d6958e957145a230  .github/workflows/factory-verify.yml
+f36eef3802a96210fa7826fffb312113b9c849f253922d0a06874299db5fac4d  .github/workflows/factory.yml

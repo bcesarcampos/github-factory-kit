@@ -46,10 +46,22 @@ jobs:
       - name: Guard factory PRs against protected path edits
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, needs.config.outputs.branch_prefix)
         env:
-          BASE_REF: ${{ github.base_ref }}
+          # Exact PR base commit. fetch-depth: 0 already has this object, so
+          # the guard does not contact the remote. persist-credentials is
+          # false, and a later unauthenticated fetch would fail on a private
+          # repository.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          git fetch origin "${BASE_REF}"
-          bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "origin/${BASE_REF}"
-          bash "${RUNNER_TEMP}/trusted-scripts/assert-commit-paths.sh" "origin/${BASE_REF}" HEAD
-          bash "${RUNNER_TEMP}/trusted-scripts/assert-final-newline.sh" "origin/${BASE_REF}" HEAD
+          if [[ -z "${BASE_SHA}" ]]; then
+            echo "pull_request.base.sha is missing." >&2
+            exit 1
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}"; then
+            echo "PR base commit ${BASE_SHA} is not in this checkout." >&2
+            echo "Factory verify needs actions/checkout with fetch-depth: 0." >&2
+            exit 1
+          fi
+          bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "${BASE_SHA}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-commit-paths.sh" "${BASE_SHA}" HEAD
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-final-newline.sh" "${BASE_SHA}" HEAD
