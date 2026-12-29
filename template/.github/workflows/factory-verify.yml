@@ -2,7 +2,6 @@ name: Factory verify
 
 on:
   pull_request:
-  push:
 
 permissions:
   contents: read
@@ -10,8 +9,10 @@ permissions:
 jobs:
   config:
     name: config
-    if: github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
+    # GitHub needs a runner label before checkout, so this job cannot read
+    # factory.config. Override the default with the optional repository
+    # Actions variable FACTORY_RUNNER_CONFIG.
+    runs-on: ${{ vars.FACTORY_RUNNER_CONFIG || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       runner_verify: ${{ steps.cfg.outputs.runner_verify }}
@@ -28,6 +29,9 @@ jobs:
   verify:
     name: verify
     needs: config
+    # Expensive repo verification, possibly on macOS, runs only for Factory PRs.
+    # Non-Factory PRs and default-branch pushes are covered by the repo's own CI.
+    if: startsWith(github.head_ref, needs.config.outputs.branch_prefix)
     runs-on: ${{ needs.config.outputs.runner_verify }}
     timeout-minutes: ${{ fromJSON(needs.config.outputs.timeout_verify) }}
     steps:

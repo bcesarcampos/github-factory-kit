@@ -25,9 +25,10 @@ concurrency:
 jobs:
   authorize:
     name: authorize
-    # GitHub needs a runner label before checkout, so this short control job
-    # stays on ubuntu-latest. Later jobs read runner labels from factory.config.
-    runs-on: ubuntu-latest
+    # GitHub needs a runner label before checkout, so this job cannot read
+    # factory.config. Override the default with the optional repository
+    # Actions variable FACTORY_RUNNER_AUTHORIZE.
+    runs-on: ${{ vars.FACTORY_RUNNER_AUTHORIZE || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       dry_run: ${{ steps.auth.outputs.dry_run }}

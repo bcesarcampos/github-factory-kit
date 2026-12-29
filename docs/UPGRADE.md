@@ -22,10 +22,20 @@ kit checkout into the target repository and opening a pull request.
 
 ## 0.1.0 to 0.1.1
 
-This is a plain kit-owned file update. `upgrade.sh` adds
-`.factory/scripts/assert-final-newline.sh` and updates the Factory workflows,
-`implement-rounds.sh`, `write-prompt.sh`, `VERSION`, and `MANIFEST`.
-Repo-owned files stay unchanged. No config keys change.
+`upgrade.sh` adds `.factory/scripts/assert-final-newline.sh` and updates the
+Factory workflows, `implement-rounds.sh`, `write-prompt.sh`, `VERSION`, and
+`MANIFEST`. Repo-owned files stay unchanged.
+
+Factory verify now runs the expensive `verify` job only for pull requests
+whose head branch starts with `BRANCH_PREFIX`. It no longer runs on
+non-Factory pull requests or on pushes to the default branch.
+
+The `authorize` and Factory verify `config` runners default to
+`ubuntu-latest`. To override them, set the optional repository Actions
+variables `FACTORY_RUNNER_AUTHORIZE` and `FACTORY_RUNNER_CONFIG`.
+`RUNNER_AUTHORIZE` in an existing `.factory/factory.config` is ignored and
+may be deleted. The loader still accepts that leftover key so upgrades do
+not fail on a repo-owned config file.
 
 ## What upgrade changes
 
