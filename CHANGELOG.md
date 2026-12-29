@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.2
+
+- Stop Factory verify from running `git fetch` after `actions/checkout` with
+  `persist-credentials: false`. On a private repository that fetch had no
+  credentials and failed with `could not read Username`. The Factory PR guard
+  now uses `github.event.pull_request.base.sha`, which a `fetch-depth: 0`
+  checkout already contains. The dry-run `ls-remote` and the publish `git push`
+  still authenticate with `GITHUB_TOKEN` for those commands only.
+
 ## v0.1.1
 
 - Guard Factory patches so every added or modified text file ends with a newline.
