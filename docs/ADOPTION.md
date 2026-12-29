@@ -23,9 +23,11 @@ the default branch if your process requires review.
 Edit `.factory/factory.config`:
 
 - set `SETUP_COMMAND` to the repository's install command, for example `npm ci`
-- set runner labels per job if some jobs need macOS. The short `authorize`
-  job stays on `ubuntu-latest` because GitHub must choose a runner before it
-  can read the config file.
+- set runner labels per job if some jobs need macOS. The `authorize` job and
+  the Factory verify `config` job cannot read this file before GitHub chooses
+  a runner. They default to `ubuntu-latest`. To change them, set the optional
+  repository Actions variables `FACTORY_RUNNER_AUTHORIZE` and
+  `FACTORY_RUNNER_CONFIG`.
 - set `PROTECTED_PATH_REGEX` and optional `ALLOWED_PATH_REGEX`
 - confirm Cursor CLI version and SHA-256 pins for every OS/arch you will use
 - leave `AUTHORIZED_USERS` empty to allow only the repository owner
@@ -49,6 +51,16 @@ These steps are not performed by the kit.
 4. After the Factory opens a pull request, approve the workflow runs. Pull
    requests opened by `github-actions[bot]` stay in `action_required` until a
    user with write access approves them.
+5. Factory verify runs the expensive `verify` job only on pull requests whose
+   head branch starts with `BRANCH_PREFIX`. Non-Factory pull requests and
+   pushes to the default branch are covered by the repository's own CI. Do
+   not mark the Factory verify `verify` job as a required status check for
+   all pull requests. GitHub reports a skipped job as success, so a skipped
+   `verify` job does not block merges, but it is the wrong merge gate for
+   ordinary pull requests. Require the repository's own CI instead. Keep the
+   Factory verify workflow running on every pull request; do not add path or
+   branch filters that skip the whole workflow, or a required check can stay
+   pending.
 
 ### Optional GitHub App token
 

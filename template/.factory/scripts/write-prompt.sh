@@ -31,6 +31,7 @@ fi
     echo "- Only modify paths matching: ${ALLOWED_PATH_REGEX}"
   fi
   echo "- Do not read or write secrets, .env files, or API keys."
+  echo "- Files must end with a newline."
   echo "- Keep the change limited to the issue scope."
   echo
   echo "Issue:"

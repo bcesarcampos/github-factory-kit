@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.1
+
+- Guard Factory patches so every added or modified text file ends with a newline.
+  Deleted, binary, and empty files are skipped. The check runs in implement
+  rounds, in `verify_patch` from trusted base-commit scripts, and on Factory
+  pull requests.
+- Run the expensive Factory verify `verify` job only for pull requests whose
+  head branch starts with `BRANCH_PREFIX`. The workflow no longer runs on
+  pushes, and non-Factory pull requests skip that job.
+- Make the Factory `authorize` runner and the Factory verify `config` runner
+  configurable through the optional repository Actions variables
+  `FACTORY_RUNNER_AUTHORIZE` and `FACTORY_RUNNER_CONFIG`. Both still default
+  to `ubuntu-latest`. `RUNNER_AUTHORIZE` is no longer a `factory.config` key.
+
 ## v0.1.0
 
 Initial public kit.
