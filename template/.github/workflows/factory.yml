@@ -1,0 +1,320 @@
+name: Factory
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: GitHub issue number to implement
+        required: false
+        type: string
+      dry_run:
+        description: Validate CURSOR_API_KEY and PR readiness without modifying product code
+        required: true
+        type: boolean
+        default: true
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    name: authorize
+    # GitHub needs a runner label before checkout, so this short control job
+    # stays on ubuntu-latest. Later jobs read runner labels from factory.config.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      dry_run: ${{ steps.auth.outputs.dry_run }}
+      issue_number: ${{ steps.auth.outputs.issue_number }}
+      skip: ${{ steps.auth.outputs.skip }}
+      runner_dry_run: ${{ steps.auth.outputs.runner_dry_run }}
+      runner_implement: ${{ steps.auth.outputs.runner_implement }}
+      runner_verify_patch: ${{ steps.auth.outputs.runner_verify_patch }}
+      runner_publish: ${{ steps.auth.outputs.runner_publish }}
+      timeout_dry_run: ${{ steps.auth.outputs.timeout_dry_run }}
+      timeout_implement: ${{ steps.auth.outputs.timeout_implement }}
+      timeout_verify_patch: ${{ steps.auth.outputs.timeout_verify_patch }}
+      timeout_publish: ${{ steps.auth.outputs.timeout_publish }}
+      base_branch: ${{ steps.auth.outputs.base_branch }}
+      branch_prefix: ${{ steps.auth.outputs.branch_prefix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Authorize trigger and load config
+        id: auth
+        env:
+          SENDER: ${{ github.event.sender.login }}
+          OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          LABEL_NAME: ${{ github.event.label.name }}
+          DISPATCH_DRY_RUN: ${{ inputs.dry_run }}
+          DISPATCH_ISSUE: ${{ inputs.issue_number }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+        run: bash .factory/scripts/authorize.sh
+
+  dry-run:
+    name: dry-run
+    needs: authorize
+    if: needs.authorize.outputs.skip != 'true' && needs.authorize.outputs.dry_run == 'true'
+    runs-on: ${{ needs.authorize.outputs.runner_dry_run }}
+    timeout-minutes: ${{ fromJSON(needs.authorize.outputs.timeout_dry_run) }}
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Cursor CLI
+        run: bash .factory/scripts/install-cursor-cli.sh
+      - name: Write user-level agent deny config
+        env:
+          CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+        run: bash .factory/scripts/write-agent-config.sh
+      - name: Confirm CURSOR_API_KEY is present
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CURSOR_API_KEY}" ]]; then
+            echo "CURSOR_API_KEY is not configured."
+            exit 1
+          fi
+          echo "CURSOR_API_KEY is present."
+      - name: Check CLI version and authenticate with a read-only prompt
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+        run: |
+          set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          agent --version
+          cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
+          You are validating Factory authentication. Do not modify any files.
+          Reply with only this JSON object and no markdown:
+          {"ok":true,"check":"factory-dry-run"}
+          EOF
+          bash .factory/scripts/run-agent.sh dry-run \
+            "${RUNNER_TEMP}/dry-run-prompt.txt" \
+            "${RUNNER_TEMP}/dry-run-result.json"
+          jq -e '.result' "${RUNNER_TEMP}/dry-run-result.json" >/dev/null
+          echo "Dry-run agent JSON accepted."
+      - name: Verify Actions token and PR API readiness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}" --jq '{full_name, private, default_branch}'
+          gh api "repos/${GITHUB_REPOSITORY}/pulls?per_page=1" --jq 'length'
+          echo "Actions token can read repository and pull request APIs."
+          echo "Dry run did not create a branch, commit, or pull request."
+      - name: Verify Git-over-HTTPS auth
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ needs.authorize.outputs.base_branch }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          echo "::add-mask::${auth}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
+            ls-remote --heads origin "${BASE_BRANCH}"
+          echo "Git-over-HTTPS Basic auth can read origin ${BASE_BRANCH}."
+
+  implement:
+    name: implement
+    needs: authorize
+    if: needs.authorize.outputs.skip != 'true' && needs.authorize.outputs.dry_run != 'true' && needs.authorize.outputs.issue_number != ''
+    runs-on: ${{ needs.authorize.outputs.runner_implement }}
+    timeout-minutes: ${{ fromJSON(needs.authorize.outputs.timeout_implement) }}
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      branch: ${{ steps.meta.outputs.branch }}
+      base_sha: ${{ steps.meta.outputs.base_sha }}
+      issue_number: ${{ needs.authorize.outputs.issue_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Run repository setup
+        run: bash .factory/scripts/run-setup.sh
+      - name: Install Cursor CLI
+        run: bash .factory/scripts/install-cursor-cli.sh
+      - name: Prepare factory branch locally
+        id: meta
+        env:
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+          BRANCH_PREFIX: ${{ needs.authorize.outputs.branch_prefix }}
+        run: |
+          set -euo pipefail
+          branch="${BRANCH_PREFIX}issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}"
+          git checkout -b "${branch}"
+          bash .factory/scripts/assert-safe-branch.sh "${branch}"
+          echo "branch=${branch}" >> "${GITHUB_OUTPUT}"
+          echo "base_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+      - name: Copy trusted guard scripts
+        env:
+          BASE_SHA: ${{ steps.meta.outputs.base_sha }}
+        run: bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "${BASE_SHA}"
+      - name: Write user-level agent deny config
+        env:
+          CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+        run: bash "${RUNNER_TEMP}/trusted-scripts/write-agent-config.sh"
+      - name: Read the target issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          gh issue view "${ISSUE_NUMBER}" --json number,title,body,url \
+            > "${RUNNER_TEMP}/issue.json"
+          jq -r '"# " + .title + "\n\n" + (.body // "")' "${RUNNER_TEMP}/issue.json" \
+            > "${RUNNER_TEMP}/issue.md"
+      - name: Run agent rounds
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+          BASE_SHA: ${{ steps.meta.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/implement-rounds.sh" \
+            "${ISSUE_NUMBER}" \
+            "${BASE_SHA}" \
+            "${RUNNER_TEMP}/trusted-scripts" \
+            "${RUNNER_TEMP}/issue.md"
+      - name: Upload Factory artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-run
+          path: |
+            ${{ runner.temp }}/factory.patch
+            ${{ runner.temp }}/diff-stat.txt
+            ${{ runner.temp }}/agent-meta.json
+            ${{ runner.temp }}/issue.json
+            ${{ runner.temp }}/factory-status.txt
+            ${{ runner.temp }}/verify-round-1.log
+            ${{ runner.temp }}/verify-round-2.log
+            ${{ runner.temp }}/verify-round-3.log
+            ${{ runner.temp }}/verify-round-4.log
+            ${{ runner.temp }}/verify-round-5.log
+          if-no-files-found: warn
+
+  verify_patch:
+    name: verify_patch
+    needs: [authorize, implement]
+    if: needs.authorize.outputs.skip != 'true' && needs.authorize.outputs.dry_run != 'true'
+    runs-on: ${{ needs.authorize.outputs.runner_verify_patch }}
+    timeout-minutes: ${{ fromJSON(needs.authorize.outputs.timeout_verify_patch) }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.implement.outputs.base_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: factory-run
+          path: ${{ runner.temp }}/factory-run
+      - name: Copy trusted guard scripts from the base commit
+        env:
+          BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+        run: bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "${BASE_SHA}"
+      - name: Apply patch and run trusted guards
+        env:
+          BRANCH: ${{ needs.implement.outputs.branch }}
+          BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          git checkout -b "${BRANCH}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-safe-branch.sh" "${BRANCH}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-patch-paths.sh" "${RUNNER_TEMP}/factory-run/factory.patch"
+          git apply --index "${RUNNER_TEMP}/factory-run/factory.patch"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-protected-paths.sh" "${BASE_SHA}"
+          bash "${RUNNER_TEMP}/trusted-scripts/secret-scan-diff.sh" "${BASE_SHA}"
+      - name: Verify patched tree without secrets
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/run-setup.sh"
+          bash "${RUNNER_TEMP}/trusted-scripts/run-verify.sh"
+
+  publish:
+    name: publish
+    needs: [authorize, implement, verify_patch]
+    if: needs.authorize.outputs.skip != 'true' && needs.authorize.outputs.dry_run != 'true'
+    runs-on: ${{ needs.authorize.outputs.runner_publish }}
+    timeout-minutes: ${{ fromJSON(needs.authorize.outputs.timeout_publish) }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.implement.outputs.base_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: factory-run
+          path: ${{ runner.temp }}/factory-run
+      - name: Copy trusted guard scripts from the base commit
+        env:
+          BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+        run: bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "${BASE_SHA}"
+      - name: Apply patch on a dedicated factory branch
+        env:
+          BRANCH: ${{ needs.implement.outputs.branch }}
+          BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          git checkout -b "${BRANCH}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-safe-branch.sh" "${BRANCH}"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-patch-paths.sh" "${RUNNER_TEMP}/factory-run/factory.patch"
+          git apply --index "${RUNNER_TEMP}/factory-run/factory.patch"
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-protected-paths.sh" "${BASE_SHA}"
+          bash "${RUNNER_TEMP}/trusted-scripts/secret-scan-diff.sh" "${BASE_SHA}"
+      - name: Commit the factory branch
+        env:
+          BRANCH: ${{ needs.implement.outputs.branch }}
+          ISSUE_NUMBER: ${{ needs.implement.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-safe-branch.sh" "${BRANCH}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "factory: implement issue #${ISSUE_NUMBER}"
+      - name: Push only the factory branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.implement.outputs.branch }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/assert-safe-branch.sh" "${BRANCH}"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          echo "::add-mask::${auth}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
+            push origin "HEAD:refs/heads/${BRANCH}"
+      - name: Open pull request with proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.implement.outputs.branch }}
+          ISSUE_NUMBER: ${{ needs.implement.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/publish-pr.sh" \
+            "${BRANCH}" \
+            "${ISSUE_NUMBER}" \
+            "${RUNNER_TEMP}/factory-run"

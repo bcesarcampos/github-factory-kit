@@ -1,0 +1,93 @@
+# Adoption
+
+This guide installs a pinned copy of github-factory-kit into one target
+repository. Repeat it for each repository. Do not share secrets across repos.
+
+## 1. Install the template
+
+From a checkout of this kit:
+
+```bash
+bash scripts/install.sh /path/to/target-repo
+```
+
+`install.sh` copies `template/` into the target checkout. It refuses to
+overwrite existing kit-owned files. If `.factory/factory.config`,
+`.factory/verify.sh`, or `.factory/holdout/` already exist, they are kept.
+
+Open a pull request with the copied files. Do not push the install directly to
+the default branch if your process requires review.
+
+## 2. Fill in repo-owned files
+
+Edit `.factory/factory.config`:
+
+- set `SETUP_COMMAND` to the repository's install command, for example `npm ci`
+- set runner labels per job if some jobs need macOS. The short `authorize`
+  job stays on `ubuntu-latest` because GitHub must choose a runner before it
+  can read the config file.
+- set `PROTECTED_PATH_REGEX` and optional `ALLOWED_PATH_REGEX`
+- confirm Cursor CLI version and SHA-256 pins for every OS/arch you will use
+- leave `AUTHORIZED_USERS` empty to allow only the repository owner
+
+Edit `.factory/verify.sh` so it runs lint, typecheck, test, and build.
+
+Add hidden tests under `.factory/holdout/` if the repository needs them, and
+invoke those tests from `verify.sh`.
+
+## 3. Manual repository setup
+
+These steps are not performed by the kit.
+
+1. Add the Actions secret `CURSOR_API_KEY`. Store the name in docs and config;
+   never commit the value.
+2. Create the `factory` label, or the label named by `TRIGGER_LABEL`.
+3. In repository settings, allow GitHub Actions to create pull requests:
+   Settings → Actions → General → Workflow permissions. Choose read and write
+   permissions if your process uses that setting, and enable
+   "Allow GitHub Actions to create and approve pull requests".
+4. After the Factory opens a pull request, approve the workflow runs. Pull
+   requests opened by `github-actions[bot]` stay in `action_required` until a
+   user with write access approves them.
+
+### Optional GitHub App token
+
+The default publish job uses `GITHUB_TOKEN`. That keeps the secret count at one
+(`CURSOR_API_KEY`) and requires manual approval of bot-created pull request
+workflows.
+
+A GitHub App installation token created only in the `publish` job can open pull
+requests that start CI without that approval. The tradeoff is operational: you
+create and install the App, grant contents and pull-request permissions on the
+target repository only, and store the App private key as a secret in that
+repository. v0.1.0 does not ship App-token wiring. Prefer `GITHUB_TOKEN` unless
+the approval step is too costly.
+
+A long-lived personal access token is a weaker option: it is tied to a user
+account, needs rotation, and acts as that user if it leaks.
+
+## 4. Dry run
+
+On the default branch, run **Actions → Factory → Run workflow**:
+
+- `dry_run`: true
+- `issue_number`: empty
+
+The dry run installs the pinned CLI, checks that `CURSOR_API_KEY` is present
+without printing it, runs a read-only prompt, and checks pull-request API and
+Git-over-HTTPS read access. It does not create a branch or pull request.
+
+## 5. First task
+
+1. Open an issue from the Factory task template.
+2. Review the scope and acceptance criteria.
+3. An authorized user adds the `factory` label, or dispatches Factory with
+   `dry_run: false` and the issue number.
+
+The workflow opens a pull request with a proof summary. Review it, approve CI,
+and merge manually if the change is acceptable.
+
+## Rollback
+
+Close the Factory pull request and delete the `factory/...` branch. The default
+branch is unchanged. To remove the kit, revert the install pull request.

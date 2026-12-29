@@ -1,0 +1,23 @@
+# github-factory-kit manifest. sha256  path
+# Kit-owned files only. Repo-owned files are omitted.
+e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67  .factory/VERSION
+59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
+4e5aee16987f38b1a07aaa767f583172e69b5c9d39ec27ed3e531e80bf0bd19f  .factory/scripts/assert-patch-paths.sh
+321cd9424720c96787b494111cdc394684be7a3ec1839e0c98bc928a5299e30c  .factory/scripts/assert-protected-paths.sh
+689e9509f9bfc78a12d777817b74db965c30e0fd9743c62088120a8bc95b2fd6  .factory/scripts/assert-safe-branch.sh
+5a3bb23c33c23319aed15d1380edcbcf2be06e536048341536b26269c18c5029  .factory/scripts/authorize.sh
+0946a61adfcef492d8fac4311328b169a4205b88972e3b5347115138d7b3f643  .factory/scripts/copy-trusted-scripts.sh
+0a51af0cf3178e38b36aa1282ab0676a25c26f48d8ae064a2fd947f1d6fb1c1c  .factory/scripts/implement-rounds.sh
+9e914868d6671876c984f35659a4c8bc9446275fd3f70bb0292e07a55d19b9d2  .factory/scripts/install-cursor-cli.sh
+5ab5f33fc0e0a9ac6bfe40bf435037e8acd93403ea9bd0ca25df89dc80ff7a38  .factory/scripts/lib.sh
+6a0a0d5f481fc74f8e9647a8cd666ac2a165da4c46e8d40969b46afa98098594  .factory/scripts/load-config.sh
+08b46bd12ecc4d3d60d3fe11042571e25f37ec12e74fe3344708aa2e00ab7157  .factory/scripts/publish-pr.sh
+2b5466f1c9211de5e62b18440272185fd4f10ac00ac00a61bce482bd996e8cc8  .factory/scripts/run-agent.sh
+1cee38021c51f3dc5444079b73507424f68e501dc457eed958633884d8519047  .factory/scripts/run-setup.sh
+641b64be28c335a777712c4575522f041c187324e9eb2d3311b34db4084111ac  .factory/scripts/run-verify.sh
+ab191937c5e31c1972cac071cac6edab38451bc1a72eca419f23407b40552604  .factory/scripts/secret-scan-diff.sh
+24d2479df27e7c6c785cc237b20df95e978542d4e2a1163f65b38600fa971015  .factory/scripts/write-agent-config.sh
+3f067367d1a0c3a2fdf798884f0697a494fbe93b2f6696e503171f958ce27688  .factory/scripts/write-prompt.sh
+5b033906568c164ffea6b7a90c8de2ec1ec6ff9f9b2d6fec257d92b31a283df7  .github/ISSUE_TEMPLATE/factory-task.md
+c06c36c40cdf1a4dbb002d25b6f3ecd5890461bce75f5a70d3ee2658a18d363a  .github/workflows/factory-verify.yml
+3b0b26f90d02a7343acf566ffe0ad459bad1ff4f2d2a25842d47a85a8fcd624d  .github/workflows/factory.yml
