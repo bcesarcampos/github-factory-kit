@@ -33,7 +33,7 @@ is_repo_owned() {
       continue
     fi
     printf '%s  %s\n' "$(sha256_file "${file}")" "${rel}"
-  done < <(find "${TEMPLATE}" -type f | sort)
+  done < <(find "${TEMPLATE}" -type f | LC_ALL=C sort)
 } > "${MANIFEST}"
 
 echo "Wrote ${MANIFEST}"

@@ -14,7 +14,6 @@ bash "${ROOT}/scripts/make-manifest.sh" >/dev/null
 if ! cmp -s "${TMP}" "${ROOT}/template/.factory/MANIFEST"; then
   echo "template/.factory/MANIFEST is out of date. Run scripts/make-manifest.sh." >&2
   diff -u "${TMP}" "${ROOT}/template/.factory/MANIFEST" || true
-  # Restore the committed manifest after the comparison rewrite.
   cp "${TMP}" "${ROOT}/template/.factory/MANIFEST"
   exit 1
 fi
