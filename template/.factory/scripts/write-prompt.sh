@@ -8,6 +8,11 @@ source "${SCRIPT_DIR}/lib.sh"
 
 factory_load_config
 
+PROVIDER="${FACTORY_AGENT_PROVIDER:-}"
+if [[ -z "${PROVIDER}" ]]; then
+  PROVIDER="$(factory_resolve_provider)"
+fi
+
 ISSUE_NUMBER="${1:-}"
 ROUND="${2:-}"
 ISSUE_FILE="${3:-}"
@@ -26,6 +31,9 @@ fi
   echo "Hard constraints:"
   echo "- Edit files only. Do not commit, push, create branches, or open pull requests."
   echo "- Do not run git, gh, sudo, curl, wget, or ssh."
+  if [[ "${PROVIDER}" == "gemini" ]]; then
+    echo "- The only shell command allowed is \`bash ${VERIFY_SCRIPT}\`. Use the built-in file tools to list, search, read and edit files."
+  fi
   echo "- Do not modify paths matching: ${PROTECTED_PATH_REGEX}"
   if [[ -n "${ALLOWED_PATH_REGEX}" ]]; then
     echo "- Only modify paths matching: ${ALLOWED_PATH_REGEX}"

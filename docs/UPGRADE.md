@@ -20,6 +20,19 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.3.0 to 0.3.1
+
+`upgrade.sh` updates the Gemini adapter, secret scan, proof output, `VERSION`,
+and `MANIFEST`. Repo-owned files stay unchanged.
+
+v0.3.0 scanned only legacy `AIza` Google API keys, failed a Gemini round for
+any denied tool action, and printed `thinking_tokens: 0` for providers that
+never reported that field. v0.3.1 also scans current `AQ.` authorization
+keys, denies common exploratory commands so those runs can continue, keeps
+edits already made if `agy` stops on an unlisted command, ignores ordinary
+tool errors such as a missed `edit_file` target, and shows thinking tokens
+only when the provider reported them.
+
 ## 0.2.3 to 0.3.0
 
 `upgrade.sh` updates the Factory workflow, kit scripts, `VERSION`, and

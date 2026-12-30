@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.3.1
+
+- Scan both legacy `AIza` Google API keys and current AI Studio
+  authorization keys that start with `AQ.`.
+- Deny common Gemini shell commands such as `ls` and `npm` so a denied
+  exploratory command returns a permission error and the run continues.
+  A command on neither list still stops `agy` at that point; the adapter
+  keeps any edits already made. Fail clearly when a file write inside the
+  allowed workspace is denied, or when every attempted edit was blocked by
+  a permission denial. Ordinary tool errors such as a missed `edit_file`
+  target do not fail the round.
+- Tell the Gemini agent that the only allowed shell command is
+  `bash <VERIFY_SCRIPT>` and that listing, search, read, and edit should
+  use the built-in file tools.
+- Show `thinking_tokens` in the pull request proof only when the provider
+  reported that field.
+
 ## v0.3.0
 
 - Add Gemini as a fourth agent provider. `AGENT_PROVIDER=gemini` and the

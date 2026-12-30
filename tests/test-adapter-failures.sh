@@ -109,8 +109,42 @@ if [[ -f "${TMPDIR}/gemini-fake-fail" ]]; then
 JSON
   exit 1
 fi
-if [[ -f "${TMPDIR}/gemini-fake-denied" ]]; then
-  echo "tool call denied by permission rule" >&2
+if [[ -f "${TMPDIR}/gemini-fake-denied-command" ]]; then
+  echo 'agy: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. command(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve all tools.' >&2
+  mkdir -p "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs"
+  cat > "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs/transcript_full.jsonl" <<JSON
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"write_file","args":{"Path":"$(pwd)/allowed.txt","Content":"ok\n"}}]}
+{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created file."}
+{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command","args":{"CommandLine":"ls"}}]}
+{"step_index":4,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}
+JSON
+  printf 'gemini edit\n' >> README.md
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4},"denied_actions":[{"action":"command","display_name":"Bash"}]}
+JSON
+  exit 0
+fi
+if [[ -f "${TMPDIR}/gemini-fake-denied-write" ]]; then
+  echo 'agy: no output produced — a tool required the "write_file" permission that headless mode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. write_file(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve all tools.' >&2
+  mkdir -p "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs"
+  cat > "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs/transcript_full.jsonl" <<JSON
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"write_file","args":{"Path":"$(pwd)/allowed.txt","Content":"ok\n"}}]}
+{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}
+JSON
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4},"denied_actions":[{"action":"write_file","display_name":"Edit"}]}
+JSON
+  exit 0
+fi
+if [[ -f "${TMPDIR}/gemini-fake-denied-all-edits" ]]; then
+  mkdir -p "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs"
+  cat > "${HOME}/.gemini/antigravity-cli/brain/gemini-session/.system_generated/logs/transcript_full.jsonl" <<JSON
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"write_file","args":{"Path":"$(pwd)/.github/hack.yml","Content":"hacked\n"}}]}
+{"step_index":2,"source":"MODEL","type":"GENERIC","status":"ERROR","error":"Permission denied for write_file($(pwd)/.github/hack.yml). Matches user-configured deny rule."}
+JSON
   cat <<'JSON'
 {"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
 JSON
@@ -182,7 +216,8 @@ printf '%s\n' "${claude_fail_out}" | grep -q 'claude fake auth failed' \
 printf '%s\n' "${claude_fail_out}" | grep -q 'claude-test-key' \
   && fail "Claude adapter must not print the API key"
 
-# Gemini non-SUCCESS and silent permission denial must fail the round.
+# Gemini non-SUCCESS must fail. A denied exploratory command must not fail the
+# round; a denied workspace write or a run whose edits were all blocked must.
 unset ANTHROPIC_API_KEY
 export FACTORY_AGENT_PROVIDER=gemini
 export GEMINI_API_KEY="gemini-test-key"
@@ -205,11 +240,24 @@ if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump
 fi
 rm -f "${dump_dir}/gemini-fake-nonsuccess"
 
-touch "${dump_dir}/gemini-fake-denied"
-if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied.json" >/dev/null 2>&1; then
-  fail "Gemini adapter must fail when a tool action was denied"
+touch "${dump_dir}/gemini-fake-denied-command"
+gemini_cmd_out="$(bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied-command.json" 2>&1)" \
+  || fail "Gemini adapter must keep a finished patch when only an exploratory command was denied"
+printf '%s\n' "${gemini_cmd_out}" | grep -q 'denied a command\|denied command\|stopped after a command' \
+  || fail "Gemini adapter must log a denied exploratory command"
+rm -f "${dump_dir}/gemini-fake-denied-command"
+
+touch "${dump_dir}/gemini-fake-denied-write"
+if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied-write.json" >/dev/null 2>&1; then
+  fail "Gemini adapter must fail when a file write inside the allowed workspace was denied"
 fi
-rm -f "${dump_dir}/gemini-fake-denied"
+rm -f "${dump_dir}/gemini-fake-denied-write"
+
+touch "${dump_dir}/gemini-fake-denied-all-edits"
+if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied-all.json" >/dev/null 2>&1; then
+  fail "Gemini adapter must fail when every file edit was blocked"
+fi
+rm -f "${dump_dir}/gemini-fake-denied-all-edits"
 
 cd "${ROOT}"
 export HOME="${ORIG_HOME}"

@@ -171,6 +171,7 @@ done
   echo "GEMINI_API_KEY=${GEMINI_API_KEY:+set}"
   echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
   echo "AGY_CLI_DISABLE_AUTO_UPDATE=${AGY_CLI_DISABLE_AUTO_UPDATE:-}"
+  echo "GOOGLE_GEMINI_BASE_URL=${GOOGLE_GEMINI_BASE_URL:-}"
 } > "${TMPDIR}/agent-env.txt"
 printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
 if [[ -f "${TMPDIR}/gemini-fake-fail" ]]; then
@@ -180,9 +181,9 @@ JSON
   exit 1
 fi
 if [[ -f "${TMPDIR}/gemini-fake-denied" ]]; then
-  echo "tool call denied by permission rule" >&2
+  echo 'agy: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.' >&2
   cat <<'JSON'
-{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4},"denied_actions":[{"action":"command","display_name":"Bash"}]}
 JSON
   exit 0
 fi
@@ -359,6 +360,7 @@ unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GITHUB_TOKEN
 export GEMINI_API_KEY="gemini-test-key"
 export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
 export FACTORY_AGENT_PROVIDER=gemini
+export GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:9"
 bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini.json"
 cd "${ROOT}"
 export HOME="${ORIG_HOME}"
@@ -385,6 +387,7 @@ grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter m
 grep -q 'ANTHROPIC_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not receive ANTHROPIC_API_KEY"
 grep -q 'CODEX_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not receive CODEX_API_KEY"
 grep -q 'AGY_CLI_DISABLE_AUTO_UPDATE=true' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must disable Antigravity auto-update"
+grep -q 'GOOGLE_GEMINI_BASE_URL=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not honour GOOGLE_GEMINI_BASE_URL"
 grep -qx -- '--model' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must pass --model"
 grep -qx -- 'gemini-4-hydrogen' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must keep GEMINI_MODEL"
 grep -qx -- '--settings' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must pass --settings"

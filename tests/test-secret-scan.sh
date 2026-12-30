@@ -48,6 +48,38 @@ if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
 fi
 rm -f "${target}/google-key.txt"
 
+printf '%s\n' "${fake_google_key}" > "${target}/bare-google-key.txt"
+if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should reject a bare Google API key without a variable name"
+fi
+rm -f "${target}/bare-google-key.txt"
+
+# Authorization keys issued by Google AI Studio since May 28, 2026 start with AQ.
+fake_auth_key="AQ.Ab$(printf 'C%.0s' {1..50})"
+printf 'key=%s\n' "${fake_auth_key}" > "${target}/google-auth-key.txt"
+if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should reject a Google AI Studio authorization key"
+fi
+rm -f "${target}/google-auth-key.txt"
+
+printf '%s\n' "${fake_auth_key}" > "${target}/bare-google-auth-key.txt"
+if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should reject a bare authorization key without a variable name"
+fi
+rm -f "${target}/bare-google-auth-key.txt"
+
+printf 'The AQ. prefix is documented, and FAQ.short is ordinary text.\n' > "${target}/prose.txt"
+if ! (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should allow ordinary text that mentions AQ."
+fi
+rm -f "${target}/prose.txt"
+
+printf 'A sentence can start with Questions about AQ. keys without a token.\n' > "${target}/sentence.txt"
+if ! (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should allow a sentence that mentions AQ. without a key"
+fi
+rm -f "${target}/sentence.txt"
+
 printf 'DATABASE=postgres://user:pass@localhost/db\n' > "${target}/db.txt"
 if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
   fail "secret scan should reject a credentialed connection string"

@@ -1,10 +1,10 @@
 # github-factory-kit manifest. sha256  path
 # Kit-owned files only. Repo-owned files are omitted.
-d915cc95d6ca8f47ae297713ed46d4e5c5d99ddd29fc3c61e263bdf305f2b5b0  .factory/VERSION
+79e3f22ca37c7fdf4c29ae3648d6b008c3cb6547260a453409275470919dc674  .factory/VERSION
 b4c3143401864aaf651b5a8d62356c1902f2dde9a9154995dc4bf7a01b6e7313  .factory/scripts/agents/claude.sh
 42066a3a541d35716bf7482196e960f97f63d2cfbc974858771596fab3b8aefc  .factory/scripts/agents/codex.sh
 5f5c76d2b8fff1e9a65c18e8ddc938e33b06fa4433c862d79783543ddb92855c  .factory/scripts/agents/cursor.sh
-0b775c86b7d2966cbeb4e1a5a28ae79be9d0fad199311682e503816dabadc23a  .factory/scripts/agents/gemini.sh
+5b97892e67ce62a2a7512f3635450b72931dadecba9d212d0df0471cb031efde  .factory/scripts/agents/gemini.sh
 59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
 060111deaf4e7087496faf83158da40c9173fdcc7ba39509ae55305063d57f11  .factory/scripts/assert-final-newline.sh
 4e5aee16987f38b1a07aaa767f583172e69b5c9d39ec27ed3e531e80bf0bd19f  .factory/scripts/assert-patch-paths.sh
@@ -12,7 +12,7 @@ b4c3143401864aaf651b5a8d62356c1902f2dde9a9154995dc4bf7a01b6e7313  .factory/scrip
 689e9509f9bfc78a12d777817b74db965c30e0fd9743c62088120a8bc95b2fd6  .factory/scripts/assert-safe-branch.sh
 75fa2e2531f132f44a313a6ac2d53f6b920e7d997fe139c603dafa00d290a68a  .factory/scripts/authorize.sh
 d6b7572b139e0bec36985729ec136536c38b3d65543eec1fa79e5bd1cdf9ad9c  .factory/scripts/copy-trusted-scripts.sh
-ea42c40800252922b84a64fa647f98afa809bbacbaadd183819d37763a0986e4  .factory/scripts/implement-rounds.sh
+45fc1c8d1b533fb328284de3538d6da33b71540d593760aedce6e28d2e749613  .factory/scripts/implement-rounds.sh
 7dcaa7d43f7b62e4ecd8e596287def367ff7e79ba66882f17f1d05d688a43c49  .factory/scripts/install-agent-cli.sh
 cbe1d727b3455b0149463e4a777b79a4df0a7e3e760aeedbe2a87debc647d0a3  .factory/scripts/install-claude-cli.sh
 819fb6ffa702984c51d7fc1e1c51d4fdcfa1d9b5e15c6f93a7fd12f2db171aae  .factory/scripts/install-codex-cli.sh
@@ -20,14 +20,14 @@ bbf40a926219422fa3e812ef5181fdb0234d689ef7003976c0aaed2d4665116c  .factory/scrip
 ed94c5d8ab4a32fb098510aef3d20d71c4e2ee679f798c53ec12969dd3d5075c  .factory/scripts/install-gemini-cli.sh
 b7a6f2f7be13f5152714f769c93cce45f240660ac1e2ae1e8fd71004ce972237  .factory/scripts/lib.sh
 72196095ec5ae596a5a26abcab5c16e41debe8a24e1ef541523293412f3fd7c5  .factory/scripts/load-config.sh
-e36e1cd1652e2119d78425aebc2b558fa96c27841733b2c168f9b2db354d7b85  .factory/scripts/publish-pr.sh
+6beea379628defaca97fb60cd2495399e2a162a030a3ecd5d3c636544f9b6649  .factory/scripts/publish-pr.sh
 e05421865360934d6958d8863d0929c1d4b3f91664cc0672239ee34da580b1b2  .factory/scripts/run-agent.sh
 1cee38021c51f3dc5444079b73507424f68e501dc457eed958633884d8519047  .factory/scripts/run-setup.sh
 641b64be28c335a777712c4575522f041c187324e9eb2d3311b34db4084111ac  .factory/scripts/run-verify.sh
-852dbdad8f3620228d41fa96d303033784495769f3aa687a32b5dfb2a1d955c4  .factory/scripts/secret-scan-diff.sh
+c0f650fb4751e2729c8228a40dfe0466089d7605c7716b8b48ffeb7bdb253fba  .factory/scripts/secret-scan-diff.sh
 24d2479df27e7c6c785cc237b20df95e978542d4e2a1163f65b38600fa971015  .factory/scripts/write-agent-config.sh
-a2fbbbe67366f5677454e15f57489b6f7a67c596abf0a98c61db86e12759969d  .factory/scripts/write-gemini-config.sh
-6f93fb33cacc09636695b259f61cb9372890043fb4c109525f7a2e701bc96197  .factory/scripts/write-prompt.sh
+637ad7218730a47fc8e07f998e4c9374d04055548c3cfa4cdee1c9115ccf4f31  .factory/scripts/write-gemini-config.sh
+88dfaffbbcfa8a78ac92686ea223f4a6f5130d2fd29c2e09e02774ca3c2a2898  .factory/scripts/write-prompt.sh
 5b033906568c164ffea6b7a90c8de2ec1ec6ff9f9b2d6fec257d92b31a283df7  .github/ISSUE_TEMPLATE/factory-task.md
 97e84a9ecfeb95aeac6d1adf653a2136bbb0736846ee0ef5d6958e957145a230  .github/workflows/factory-verify.yml
 7e8a22f93cecc1b3a196cd4390f1984240602609177928f7b70f17f0c5cbfc82  .github/workflows/factory.yml

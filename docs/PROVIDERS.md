@@ -90,5 +90,16 @@ Claude runs are also bounded by `CLAUDE_MAX_TURNS`.
 ## Proof
 
 The Factory pull request proof lists provider, model, and CLI version for
-every provider. Secret scan, path guards, and holdout tests still run after
-the agent finishes, independent of provider.
+every provider. `thinking_tokens` appears only when the selected provider
+reported that field. Secret scan, path guards, and holdout tests still run
+after the agent finishes, independent of provider.
+
+Gemini denies common exploratory commands such as `ls` and `npm`. Those
+denials return a permission error to the model and the run continues. A
+command that is on neither the allow list nor the deny list is soft-denied
+and `agy` stops at that point, still exiting 0. The adapter keeps any edits
+already made. Verification and patch guards still decide whether the result
+is acceptable. A denied write inside the allowed workspace, or a run whose
+edits were all blocked, fails the round. Factory Gemini runs do not honour
+`GOOGLE_GEMINI_BASE_URL`. The Gemini prompt tells the agent that the only
+allowed shell command is `bash <VERIFY_SCRIPT>`.

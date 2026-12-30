@@ -52,6 +52,11 @@ line_has_real_secret() {
   if grep -Eq 'AIza[0-9A-Za-z_-]{35}' <<<"${line}"; then
     return 0
   fi
+  # Google AI Studio authorization keys issued since May 28, 2026 start with AQ.
+  # Require a token boundary so ordinary prose is not treated as a key.
+  if grep -Eq '(^|[^A-Za-z0-9_])AQ\.[A-Za-z0-9_-]{20,}' <<<"${line}"; then
+    return 0
+  fi
   if grep -Eq '[A-Za-z][A-Za-z0-9+.-]*://[^/@[:space:]]+:[^/@[:space:]]+@' <<<"${line}"; then
     return 0
   fi

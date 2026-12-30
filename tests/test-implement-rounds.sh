@@ -225,6 +225,13 @@ for provider in cursor claude codex gemini; do
     codex) assert_meta "${runner_temp}" codex gpt-6.2-sol 17 9 1 ;;
     gemini) assert_meta "${runner_temp}" gemini gemini-4-hydrogen 19 6 1 ;;
   esac
+  if [[ "${provider}" == "gemini" ]]; then
+    jq -e '.thinking_tokens == 4' "${runner_temp}/agent-meta.json" >/dev/null \
+      || fail "gemini agent-meta.json must keep reported thinking_tokens"
+  else
+    jq -e '.thinking_tokens == null' "${runner_temp}/agent-meta.json" >/dev/null \
+      || fail "${provider} agent-meta.json must leave thinking_tokens null when the provider did not report it"
+  fi
   rm -rf "${repo}" "${runner_temp}"
 done
 
