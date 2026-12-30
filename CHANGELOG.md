@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1
+
+- Keep the authorize job `agent_provider` output as the resolved provider.
+  v0.2.0 wrote the label override first, then `load-config.sh` wrote the
+  repository default again. GitHub Actions keeps the last value, so an
+  `agent:claude` or `agent:codex` label did not change the implement job.
+
 ## v0.2.0
 
 - Add `AGENT_PROVIDER` (`cursor`, `claude`, or `codex`). The default is

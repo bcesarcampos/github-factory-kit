@@ -20,6 +20,17 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.2.0 to 0.2.1
+
+`upgrade.sh` updates `authorize` output handling, `VERSION`, and `MANIFEST`.
+Repo-owned files stay unchanged.
+
+In v0.2.0, `authorize` wrote the resolved `agent_provider` and then
+`load-config.sh` wrote the repository default `AGENT_PROVIDER` to the same
+output key. GitHub Actions keeps the last value, so a per-issue
+`agent:claude` or `agent:codex` label did not select that provider. v0.2.1
+writes `agent_provider` once, using the resolved value.
+
 ## 0.1.2 to 0.2.0
 
 `upgrade.sh` updates the Factory workflows, kit scripts, `VERSION`, and

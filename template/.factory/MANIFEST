@@ -1,6 +1,6 @@
 # github-factory-kit manifest. sha256  path
 # Kit-owned files only. Repo-owned files are omitted.
-1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9  .factory/VERSION
+71015c979ccb0fc8a0be7ca0ae83046ab045cdc2c8faa09fb2f0f7e440f9b4a6  .factory/VERSION
 61af638370f9b4a8647427e058eb85bbe24d2f41492d868e3a08bbf5c9a0a2e8  .factory/scripts/agents/claude.sh
 ceaac5b13d6ab7cdf8ed48c460d5ecced2f15c0a12c82f522f4cceec1cd8a574  .factory/scripts/agents/codex.sh
 ad06ed43b3036eb547b2d8ac69ac7a38c355a76b32f8f97ff75c718e8f4d0985  .factory/scripts/agents/cursor.sh
@@ -17,7 +17,7 @@ d6b7572b139e0bec36985729ec136536c38b3d65543eec1fa79e5bd1cdf9ad9c  .factory/scrip
 ac2d56d401a9c2047a761f9dc41e99ba7d21b613ca027c00e5b0987672aaeec1  .factory/scripts/install-codex-cli.sh
 9e914868d6671876c984f35659a4c8bc9446275fd3f70bb0292e07a55d19b9d2  .factory/scripts/install-cursor-cli.sh
 cb85522135c251657b01043c25f740ab0519c778d4f607bdd2b340640b77a16e  .factory/scripts/lib.sh
-778348276a76060b4e115c00099bdf6dc9660df9ef3147538e03aaa8a92ebc06  .factory/scripts/load-config.sh
+e2a7024079da285dc6c558b4a71e780b5a83007d633459328702da5aef6d924b  .factory/scripts/load-config.sh
 c90df6f93d25a0ca3e5e73b28077c8d7873f2c634925a87ecdfcd548d2f62030  .factory/scripts/publish-pr.sh
 f742905ea8c99ddad718ad7915595d947240657f6aa782018c0acc77e71f1f19  .factory/scripts/run-agent.sh
 1cee38021c51f3dc5444079b73507424f68e501dc457eed958633884d8519047  .factory/scripts/run-setup.sh

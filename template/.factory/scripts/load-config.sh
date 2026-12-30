@@ -29,7 +29,6 @@ if [[ "${1:-}" == "--github-output" ]]; then
     echo "base_branch=${BASE_BRANCH}"
     echo "branch_prefix=${BRANCH_PREFIX}"
     echo "trigger_label=${TRIGGER_LABEL}"
-    echo "agent_provider=${AGENT_PROVIDER}"
     echo "factory_model=${FACTORY_MODEL}"
     echo "cursor_cli_version=${CURSOR_CLI_VERSION}"
     echo "claude_model=${CLAUDE_MODEL}"
