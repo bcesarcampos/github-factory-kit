@@ -53,7 +53,7 @@ body_file="${RUNNER_TEMP:-/tmp}/pr-body.md"
   echo "- session_id: ${session_id}"
   echo "- usage: \`${usage}\`"
   thinking_tokens="$(jq -r '.thinking_tokens // empty' "${ARTIFACT_DIR}/agent-meta.json")"
-  if [[ -n "${thinking_tokens}" ]]; then
+  if [[ -n "${thinking_tokens}" && "${thinking_tokens}" != "null" ]]; then
     echo "- thinking_tokens: ${thinking_tokens}"
   fi
   echo "- Secret scan: Factory diff scan passed."

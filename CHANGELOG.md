@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.1
+
+- Scan both legacy `AIza` Google API keys and current AI Studio
+  authorization keys that start with `AQ.`.
+- Keep a Gemini round when Antigravity soft-denies an exploratory command.
+  Fail clearly when a file write inside the allowed workspace is denied, or
+  when every attempted edit was blocked.
+- Show `thinking_tokens` in the pull request proof only when the provider
+  reported that field.
+
 ## v0.3.0
 
 - Add Gemini as a fourth agent provider. `AGENT_PROVIDER=gemini` and the

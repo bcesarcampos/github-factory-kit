@@ -32,6 +32,8 @@ SETTINGS_FILE="${SETTINGS_DIR}/settings.json"
 bash "${SCRIPT_DIR}/../write-gemini-config.sh" "${MODE}"
 
 run_agent() {
+  # env -i drops GOOGLE_GEMINI_BASE_URL and every other inherited variable.
+  # Factory runs always talk to the CLI default Gemini endpoint.
   env -i \
     HOME="${SAFE_HOME}" \
     USER="${USER:-runner}" \
@@ -41,6 +43,108 @@ run_agent() {
     GEMINI_API_KEY="${SAFE_KEY}" \
     AGY_CLI_DISABLE_AUTO_UPDATE=true \
     "$@"
+}
+
+gemini_transcript_file() {
+  local conversation_id="$1"
+  local base="${SAFE_HOME}/.gemini/antigravity-cli/brain/${conversation_id}/.system_generated/logs"
+  if [[ -f "${base}/transcript_full.jsonl" ]]; then
+    printf '%s' "${base}/transcript_full.jsonl"
+    return 0
+  fi
+  if [[ -f "${base}/transcript.jsonl" ]]; then
+    printf '%s' "${base}/transcript.jsonl"
+    return 0
+  fi
+  return 1
+}
+
+analyze_gemini_transcript() {
+  local transcript="$1"
+  jq -s --arg ws "${WORKSPACE}" '
+    def unquote:
+      if type == "string" then sub("^\"+"; "") | sub("\"+$"; "") else . end;
+    def is_write($n): $n == "write_file" or $n == "edit_file";
+    def is_cmd($n): $n == "run_command";
+    def protected($p):
+      ($p | test("(^|/)\\.github(/|$)")) or
+      ($p | test("(^|/)\\.factory(/|$)")) or
+      ($p | test("(^|/)\\.env$")) or
+      ($p | test("(^|/)\\.env\\."));
+    def in_workspace($p):
+      ($p == $ws) or ($p | startswith($ws + "/"));
+    . as $steps
+    | reduce range(0; length) as $i (
+        {writes_attempted:0, writes_succeeded:0, denied_allowed_writes:[], denied_protected_writes:[], denied_commands:[]};
+        ($steps[$i]) as $step
+        | if ($step.tool_calls | type) == "array" then
+            reduce $step.tool_calls[] as $call (.;
+              ($steps[$i+1] // {}) as $next
+              | ($call.name) as $name
+              | (($call.args.Path // $call.args.path // "") | unquote) as $path
+              | if is_write($name) then
+                  .writes_attempted += 1
+                  | if ($next.status == "DONE") then
+                      .writes_succeeded += 1
+                    elif ($next.status == "ERROR" or $next.status == "CANCELED") then
+                      if (protected($path) | not) and in_workspace($path) then
+                        .denied_allowed_writes += [$path]
+                      else
+                        .denied_protected_writes += [$path]
+                      end
+                    else .
+                    end
+                elif is_cmd($name) and ($next.status == "ERROR" or $next.status == "CANCELED") then
+                  .denied_commands += [(($call.args.CommandLine // $call.args.command // $name) | unquote)]
+                else .
+                end
+            )
+          else .
+          end
+      )
+  ' "${transcript}"
+}
+
+handle_gemini_denials() {
+  local conversation_id denied_json transcript analysis
+  local denied_write_actions denied_command_actions
+  conversation_id="$(jq -r '.conversation_id // empty' "${RAW_FILE}")"
+  denied_json="$(jq -c '.denied_actions // []' "${RAW_FILE}")"
+  denied_write_actions="$(jq -r '[.[] | select(.action == "write_file" or .action == "edit_file")] | length' <<<"${denied_json}")"
+  denied_command_actions="$(jq -r '[.[] | select(.action == "command")] | length' <<<"${denied_json}")"
+
+  if [[ "${denied_command_actions}" -gt 0 ]]; then
+    echo "Antigravity CLI denied a command that is not on the allow list. Continuing so verification can judge the patch." >&2
+    jq -c '.' <<<"${denied_json}" >&2
+  fi
+
+  analysis=""
+  if [[ -n "${conversation_id}" ]] && transcript="$(gemini_transcript_file "${conversation_id}")"; then
+    analysis="$(analyze_gemini_transcript "${transcript}")"
+    if [[ "$(jq -r '.denied_commands | length' <<<"${analysis}")" -gt 0 ]]; then
+      echo "Antigravity CLI denied command(s): $(jq -r '.denied_commands | join(", ")' <<<"${analysis}")" >&2
+    fi
+    if [[ "$(jq -r '.denied_protected_writes | length' <<<"${analysis}")" -gt 0 ]]; then
+      echo "Antigravity CLI denied protected path write(s): $(jq -r '.denied_protected_writes | join(", ")' <<<"${analysis}")" >&2
+    fi
+    if [[ "$(jq -r '.denied_allowed_writes | length' <<<"${analysis}")" -gt 0 ]]; then
+      echo "Antigravity CLI denied a file write inside the allowed workspace." >&2
+      jq -c '.denied_allowed_writes' <<<"${analysis}" >&2
+      return 1
+    fi
+    if [[ "$(jq -r '.writes_attempted' <<<"${analysis}")" -gt 0 && "$(jq -r '.writes_succeeded' <<<"${analysis}")" -eq 0 ]]; then
+      echo "Antigravity CLI blocked every file edit." >&2
+      return 1
+    fi
+  fi
+
+  if [[ "${denied_write_actions}" -gt 0 ]]; then
+    echo "Antigravity CLI denied a file write inside the allowed workspace." >&2
+    jq -c '.' <<<"${denied_json}" >&2
+    return 1
+  fi
+
+  return 0
 }
 
 redact_secret() {
@@ -116,10 +220,11 @@ if [[ "${STATUS}" != "SUCCESS" ]]; then
   exit 1
 fi
 
-# Headless mode soft-denies blocked tools and can still exit 0. Treat that as
-# a failed round so a silently denied edit cannot count as success.
-if [[ -s "${ERR_FILE}" ]] && grep -Eiq 'soft-denied|permission denied|tool call denied|denied by|not allowed' "${ERR_FILE}"; then
-  echo "Antigravity CLI denied a required tool action." >&2
+# Headless mode can soft-deny a command and still exit 0. Log denied commands
+# and keep the round. Fail only when an allowed workspace write was denied or
+# every attempted edit was blocked. Verification and patch guards still decide
+# whether the resulting tree is acceptable.
+if ! handle_gemini_denials; then
   print_gemini_error
   exit 1
 fi

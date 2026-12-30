@@ -121,7 +121,7 @@ jq -s '{
   session_id: (.[-1].session_id // null),
   input_tokens: (map(.input_tokens // 0) | add),
   output_tokens: (map(.output_tokens // 0) | add),
-  thinking_tokens: (map(.thinking_tokens // 0) | add),
+  thinking_tokens: (if (map(.thinking_tokens // empty) | length) > 0 then (map(.thinking_tokens // 0) | add) else null end),
   usage: (map(.usage // empty)),
   summaries: (map(.result // ""))
 }' "${round_files[@]}" > "${WORKDIR}/agent-meta.json"
