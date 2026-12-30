@@ -101,8 +101,17 @@ git reset --hard "${BASE_SHA}"
 
 echo "passed_round=${passed_round}" > "${WORKDIR}/factory-status.txt"
 
-shopt -s nullglob
-round_files=("${WORKDIR}"/agent-round-*.json)
+round_files=()
+round_index=1
+while [[ "${round_index}" -le "${passed_round}" ]]; do
+  round_file="${WORKDIR}/agent-round-${round_index}.json"
+  if [[ ! -f "${round_file}" ]]; then
+    echo "Missing agent round output: ${round_file}" >&2
+    exit 1
+  fi
+  round_files+=("${round_file}")
+  round_index=$((round_index + 1))
+done
 jq -s '{
   rounds: .,
   provider: (.[-1].provider // "cursor"),

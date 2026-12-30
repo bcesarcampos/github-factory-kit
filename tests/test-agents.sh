@@ -55,6 +55,52 @@ fi
   echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
 } > "${TMPDIR}/agent-env.txt"
 printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
+# Real Claude Code 2.1.352 treats values after --allowedTools/--disallowedTools/--tools
+# as more flag values unless the prompt is separated with --.
+seen_multi=0
+saw_ddash=0
+prompt=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --)
+      saw_ddash=1
+      shift
+      prompt="${1:-}"
+      break
+      ;;
+    --allowedTools|--allowed-tools|--disallowedTools|--disallowed-tools|--tools)
+      seen_multi=1
+      shift
+      while [[ $# -gt 0 && "$1" != -* ]]; do
+        shift
+      done
+      ;;
+    -*)
+      shift
+      if [[ $# -gt 0 && "$1" != -* ]]; then
+        shift
+      fi
+      ;;
+    *)
+      prompt="$1"
+      shift
+      ;;
+  esac
+done
+if [[ "${seen_multi}" -eq 1 && "${saw_ddash}" -eq 0 ]]; then
+  echo "\"${prompt}\" was read as a value of --allowedTools, not as a prompt - put a prompt before --allowedTools, or after -- on its own" >&2
+  exit 1
+fi
+if [[ -z "${prompt}" ]]; then
+  echo "Claude fake did not receive a prompt." >&2
+  exit 1
+fi
+if [[ -f "${TMPDIR}/claude-fake-fail" ]]; then
+  cat <<'JSON'
+{"type":"result","subtype":"error","is_error":true,"result":"claude fake auth failed"}
+JSON
+  exit 1
+fi
 cat <<'JSON'
 {"type":"result","subtype":"success","is_error":false,"duration_ms":21,"session_id":"claude-session","result":"claude-ok","usage":{"input_tokens":13,"output_tokens":8}}
 JSON
@@ -197,6 +243,7 @@ cd "${target}"
 export HOME="${home_dir}"
 export TMPDIR="${dump_dir}"
 export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
+export GITHUB_WORKSPACE="${target}"
 export CURSOR_API_KEY="cursor-test-key"
 export ANTHROPIC_API_KEY="should-not-leak"
 export OPENAI_API_KEY="should-not-leak"

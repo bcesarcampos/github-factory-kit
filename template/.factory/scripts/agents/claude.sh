@@ -80,27 +80,43 @@ COMMON_ARGS=(
 cd "${WORKSPACE}"
 START_MS="$(factory_now_ms)"
 
+print_claude_error() {
+  echo "Claude CLI reported an error result." >&2
+  if [[ -s "${RAW_FILE}" ]] && jq -e . "${RAW_FILE}" >/dev/null 2>&1; then
+    jq '{type, subtype, is_error, result}' "${RAW_FILE}" >&2
+  fi
+}
+
+set +e
 case "${MODE}" in
   dry-run)
     run_agent claude "${COMMON_ARGS[@]}" \
       --tools "Read" \
       --allowedTools "Read" \
-      "${PROMPT}" > "${RAW_FILE}"
+      -- "${PROMPT}" > "${RAW_FILE}"
+    cli_status=$?
     ;;
   implement|retry)
     run_agent claude "${COMMON_ARGS[@]}" \
       --tools "Read,Edit,Write,Bash" \
       --allowedTools "Read,Edit,Write,$(IFS=','; printf '%s' "${ALLOWED_BASH[*]}")" \
-      "${PROMPT}" > "${RAW_FILE}"
+      -- "${PROMPT}" > "${RAW_FILE}"
+    cli_status=$?
     ;;
   *)
     echo "Unknown agent mode: ${MODE}" >&2
     exit 1
     ;;
 esac
+set -e
 
 END_MS="$(factory_now_ms)"
 DURATION_MS=$((END_MS - START_MS))
+
+if [[ "${cli_status}" -ne 0 ]]; then
+  print_claude_error
+  exit "${cli_status}"
+fi
 
 if ! jq -e . "${RAW_FILE}" >/dev/null; then
   echo "Claude CLI did not return JSON." >&2
@@ -108,8 +124,7 @@ if ! jq -e . "${RAW_FILE}" >/dev/null; then
 fi
 
 if jq -e '.is_error == true' "${RAW_FILE}" >/dev/null; then
-  echo "Claude CLI reported an error result." >&2
-  jq '{type, subtype, is_error, result}' "${RAW_FILE}" >&2
+  print_claude_error
   exit 1
 fi
 

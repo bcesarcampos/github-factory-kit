@@ -20,6 +20,16 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.2.1 to 0.2.2
+
+`upgrade.sh` updates the Claude and Codex adapters, `implement-rounds.sh`,
+`VERSION`, and `MANIFEST`. Repo-owned files stay unchanged.
+
+v0.2.1 Claude runs could fail because the prompt was parsed as another
+`--allowedTools` value. Codex runs could pass verification and then fail
+while writing `agent-meta.json`, because a Codex intermediate file matched
+the `agent-round-*.json` glob. v0.2.2 fixes both.
+
 ## 0.2.0 to 0.2.1
 
 `upgrade.sh` updates `authorize` output handling, `VERSION`, and `MANIFEST`.
