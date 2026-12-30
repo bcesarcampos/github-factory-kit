@@ -61,7 +61,11 @@ while [[ "${round}" -le "${MAX_AGENT_ROUNDS}" ]]; do
 
   set +e
   (
+    # The parent turns errexit off so this status can be captured. The
+    # subshell must turn it back on, or only the last check decides the round.
+    set -euo pipefail
     factory_unset_secrets
+    bash "${TRUSTED_DIR}/repair-final-newline.sh" "${BASE_SHA}" HEAD
     bash "${TRUSTED_DIR}/assert-protected-paths.sh" "${BASE_SHA}"
     bash "${TRUSTED_DIR}/assert-final-newline.sh" "${BASE_SHA}" HEAD
     bash "${TRUSTED_DIR}/run-verify.sh"

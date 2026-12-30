@@ -20,6 +20,20 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.3.1 to 0.3.2
+
+`upgrade.sh` updates `implement-rounds.sh`, `write-prompt.sh`, `lib.sh`,
+`assert-final-newline.sh`, `VERSION`, and `MANIFEST`. It adds
+`.factory/scripts/repair-final-newline.sh`. Repo-owned files stay unchanged.
+
+v0.3.1 ran each round's checks in a subshell without `errexit`, so a failed
+protected-path or final-newline guard was ignored when verify later passed.
+The job then stopped at the final guards and did not start the next round.
+v0.3.2 fails the round when any of those checks fail, retries up to
+`MAX_AGENT_ROUNDS`, repairs a missing final newline on writable text files
+the agent may change, and bounds the failure log copied into the retry
+prompt. Final guards after the last round stay in place.
+
 ## 0.3.0 to 0.3.1
 
 `upgrade.sh` updates the Gemini adapter, secret scan, proof output, `VERSION`,

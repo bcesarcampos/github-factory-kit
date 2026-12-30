@@ -544,3 +544,121 @@ factory_assert_cli_pin() {
     return 1
   fi
 }
+
+# Parse git --numstat -z records, including rename triples.
+# Format: added TAB deleted TAB path NUL
+# Rename: added TAB deleted TAB NUL old NUL new NUL
+factory_parse_numstat_z() {
+  local record added deleted path rest
+  while IFS= read -r -d '' record; do
+    added="${record%%$'\t'*}"
+    rest="${record#*$'\t'}"
+    deleted="${rest%%$'\t'*}"
+    path="${rest#*$'\t'}"
+    if [[ -z "${path}" ]]; then
+      IFS= read -r -d '' _old || true
+      IFS= read -r -d '' path || true
+    fi
+    printf '%s\t%s\t%s\n' "${added}" "${deleted}" "${path}"
+  done
+}
+
+factory_collect_numstat() {
+  local base_ref="$1"
+  local head_ref="$2"
+  git diff --numstat -z --diff-filter=d "${base_ref}...${head_ref}" | factory_parse_numstat_z
+  git diff --numstat -z --diff-filter=d "${base_ref}" | factory_parse_numstat_z
+  git diff --cached --numstat -z --diff-filter=d "${base_ref}" | factory_parse_numstat_z
+
+  local path status
+  while IFS= read -r -d '' path; do
+    [[ -z "${path}" ]] && continue
+    set +e
+    git diff --no-index --numstat -z -- /dev/null "${path}" | factory_parse_numstat_z
+    status=$?
+    set -e
+    # --no-index exits 1 when the files differ, which is expected for a new file.
+    if [[ "${status}" -gt 1 ]]; then
+      echo "Could not inspect untracked file: ${path}" >&2
+      return 1
+    fi
+  done < <(git ls-files --others --exclude-standard -z)
+}
+
+factory_path_in_list() {
+  local needle="$1"
+  local item
+  shift
+  for item in "$@"; do
+    if [[ "${item}" == "${needle}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+factory_file_ends_with_newline() {
+  local file="$1"
+  local last
+  last="$(tail -c 1 -- "${file}" | od -An -tu1 | tr -d '[:space:]')"
+  [[ "${last}" == "10" ]]
+}
+
+# Bound the previous-round log copied into a retry prompt. Keep the start so
+# guard messages survive, and keep the end because that is usually the failure.
+# The job still prints the full log.
+factory_write_retry_log() {
+  local log="$1"
+  local max_bytes=65536
+  local head_bytes=8192
+  local size tail_bytes
+  size="$(wc -c < "${log}" | tr -d '[:space:]')"
+  if [[ "${size}" -le "${max_bytes}" ]]; then
+    cat "${log}"
+    return 0
+  fi
+  echo "The previous round log was shortened to ${max_bytes} bytes. The full log was printed in the job output."
+  echo
+  head -c "${head_bytes}" "${log}"
+  printf '\n[... log shortened ...]\n'
+  tail_bytes=$((max_bytes - head_bytes))
+  tail -c "${tail_bytes}" "${log}"
+}
+
+# Print NUL-delimited paths of added or modified non-empty text files that do
+# not end with a newline. Binary files, symlinks, deleted files, empty files,
+# and unchanged files are omitted.
+factory_newline_offenders() {
+  local base_ref="$1"
+  local head_ref="${2:-HEAD}"
+  local added deleted path
+  local binary_paths=()
+  local candidate_paths=()
+
+  while IFS=$'\t' read -r added deleted path; do
+    [[ -z "${path}" ]] && continue
+    if ! factory_path_in_list "${path}" "${candidate_paths[@]+"${candidate_paths[@]}"}"; then
+      candidate_paths+=("${path}")
+    fi
+    if [[ "${added}" == "-" && "${deleted}" == "-" ]]; then
+      if ! factory_path_in_list "${path}" "${binary_paths[@]+"${binary_paths[@]}"}"; then
+        binary_paths+=("${path}")
+      fi
+    fi
+  done < <(factory_collect_numstat "${base_ref}" "${head_ref}")
+
+  for path in "${candidate_paths[@]+"${candidate_paths[@]}"}"; do
+    if factory_path_in_list "${path}" "${binary_paths[@]+"${binary_paths[@]}"}"; then
+      continue
+    fi
+    if [[ ! -f "${path}" || -L "${path}" ]]; then
+      continue
+    fi
+    if [[ ! -s "${path}" ]]; then
+      continue
+    fi
+    if ! factory_file_ends_with_newline "${path}"; then
+      printf '%s\0' "${path}"
+    fi
+  done
+}
