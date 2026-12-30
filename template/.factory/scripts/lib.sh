@@ -72,6 +72,11 @@ factory_apply_defaults() {
   CODEX_CLI_SHA256_LINUX_X64="${CODEX_CLI_SHA256_LINUX_X64:-2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2}"
   CODEX_CLI_SHA256_LINUX_ARM64="${CODEX_CLI_SHA256_LINUX_ARM64:-bb96fb69894e0047233cb116a231cb14048c48245dd3a78cc4133925e5c580d8}"
   CODEX_CLI_SHA256_DARWIN_ARM64="${CODEX_CLI_SHA256_DARWIN_ARM64:-5f97f7d00c22de7823bfd2da5561a0f76c444749b7b0917fd6ffaa33831934b1}"
+  GEMINI_MODEL="${GEMINI_MODEL:-gemini-4-hydrogen}"
+  GEMINI_CLI_VERSION="${GEMINI_CLI_VERSION:-1.6.6}"
+  GEMINI_CLI_SHA256_LINUX_X64="${GEMINI_CLI_SHA256_LINUX_X64:-8a08c31c539213dea27050f72fc2cb040c22c98c7ad16a21d3c392b6fd76a163}"
+  GEMINI_CLI_SHA256_LINUX_ARM64="${GEMINI_CLI_SHA256_LINUX_ARM64:-5b29ea903b311672f3fc9cd36f53869a4cd8fe61cc31f4682394bf80425e9cdd}"
+  GEMINI_CLI_SHA256_DARWIN_ARM64="${GEMINI_CLI_SHA256_DARWIN_ARM64:-1fd3af21a26eea3b43843e65047cc7be3d8fe6b4abb937ee561184bcb1745c8a}"
   RUNNER_AUTHORIZE="${RUNNER_AUTHORIZE:-ubuntu-latest}"
   RUNNER_DRY_RUN="${RUNNER_DRY_RUN:-ubuntu-latest}"
   RUNNER_IMPLEMENT="${RUNNER_IMPLEMENT:-ubuntu-latest}"
@@ -93,7 +98,11 @@ factory_apply_defaults() {
   TIMEOUT_VERIFY_PATCH="${TIMEOUT_VERIFY_PATCH:-20}"
   TIMEOUT_PUBLISH="${TIMEOUT_PUBLISH:-15}"
   TIMEOUT_VERIFY="${TIMEOUT_VERIFY:-20}"
-  SENSITIVE_ENV_NAMES="${SENSITIVE_ENV_NAMES:-CURSOR_API_KEY,ANTHROPIC_API_KEY,OPENAI_API_KEY,CODEX_API_KEY,GITHUB_TOKEN,GH_TOKEN}"
+  SENSITIVE_ENV_NAMES="${SENSITIVE_ENV_NAMES:-CURSOR_API_KEY,ANTHROPIC_API_KEY,OPENAI_API_KEY,CODEX_API_KEY,GEMINI_API_KEY,GITHUB_TOKEN,GH_TOKEN}"
+  case ",${SENSITIVE_ENV_NAMES}," in
+    *,GEMINI_API_KEY,*) ;;
+    *) SENSITIVE_ENV_NAMES="${SENSITIVE_ENV_NAMES},GEMINI_API_KEY" ;;
+  esac
 }
 
 factory_load_config() {
@@ -117,6 +126,11 @@ factory_load_config() {
   CODEX_CLI_SHA256_LINUX_X64=""
   CODEX_CLI_SHA256_LINUX_ARM64=""
   CODEX_CLI_SHA256_DARWIN_ARM64=""
+  GEMINI_MODEL=""
+  GEMINI_CLI_VERSION=""
+  GEMINI_CLI_SHA256_LINUX_X64=""
+  GEMINI_CLI_SHA256_LINUX_ARM64=""
+  GEMINI_CLI_SHA256_DARWIN_ARM64=""
   RUNNER_AUTHORIZE=""
   RUNNER_DRY_RUN=""
   RUNNER_IMPLEMENT=""
@@ -151,7 +165,7 @@ factory_load_config() {
     key="${BASH_REMATCH[1]}"
     value="$(factory_unquote "${BASH_REMATCH[2]}")"
     case "${key}" in
-      AGENT_PROVIDER|FACTORY_MODEL|CURSOR_CLI_VERSION|CURSOR_CLI_SHA256_LINUX_X64|CURSOR_CLI_SHA256_LINUX_ARM64|CURSOR_CLI_SHA256_DARWIN_ARM64|CLAUDE_MODEL|CLAUDE_CLI_VERSION|CLAUDE_CLI_SHA256_LINUX_X64|CLAUDE_CLI_SHA256_LINUX_ARM64|CLAUDE_CLI_SHA256_DARWIN_ARM64|CLAUDE_MAX_TURNS|CODEX_MODEL|CODEX_CLI_VERSION|CODEX_CLI_SHA256_LINUX_X64|CODEX_CLI_SHA256_LINUX_ARM64|CODEX_CLI_SHA256_DARWIN_ARM64|RUNNER_AUTHORIZE|RUNNER_DRY_RUN|RUNNER_IMPLEMENT|RUNNER_VERIFY_PATCH|RUNNER_PUBLISH|RUNNER_VERIFY|SETUP_COMMAND|VERIFY_SCRIPT|PROTECTED_PATH_REGEX|ALLOWED_PATH_REGEX|BRANCH_PREFIX|BASE_BRANCH|TRIGGER_LABEL|AUTHORIZED_USERS|MAX_AGENT_ROUNDS|TIMEOUT_AUTHORIZE|TIMEOUT_DRY_RUN|TIMEOUT_IMPLEMENT|TIMEOUT_VERIFY_PATCH|TIMEOUT_PUBLISH|TIMEOUT_VERIFY|SENSITIVE_ENV_NAMES)
+      AGENT_PROVIDER|FACTORY_MODEL|CURSOR_CLI_VERSION|CURSOR_CLI_SHA256_LINUX_X64|CURSOR_CLI_SHA256_LINUX_ARM64|CURSOR_CLI_SHA256_DARWIN_ARM64|CLAUDE_MODEL|CLAUDE_CLI_VERSION|CLAUDE_CLI_SHA256_LINUX_X64|CLAUDE_CLI_SHA256_LINUX_ARM64|CLAUDE_CLI_SHA256_DARWIN_ARM64|CLAUDE_MAX_TURNS|CODEX_MODEL|CODEX_CLI_VERSION|CODEX_CLI_SHA256_LINUX_X64|CODEX_CLI_SHA256_LINUX_ARM64|CODEX_CLI_SHA256_DARWIN_ARM64|GEMINI_MODEL|GEMINI_CLI_VERSION|GEMINI_CLI_SHA256_LINUX_X64|GEMINI_CLI_SHA256_LINUX_ARM64|GEMINI_CLI_SHA256_DARWIN_ARM64|RUNNER_AUTHORIZE|RUNNER_DRY_RUN|RUNNER_IMPLEMENT|RUNNER_VERIFY_PATCH|RUNNER_PUBLISH|RUNNER_VERIFY|SETUP_COMMAND|VERIFY_SCRIPT|PROTECTED_PATH_REGEX|ALLOWED_PATH_REGEX|BRANCH_PREFIX|BASE_BRANCH|TRIGGER_LABEL|AUTHORIZED_USERS|MAX_AGENT_ROUNDS|TIMEOUT_AUTHORIZE|TIMEOUT_DRY_RUN|TIMEOUT_IMPLEMENT|TIMEOUT_VERIFY_PATCH|TIMEOUT_PUBLISH|TIMEOUT_VERIFY|SENSITIVE_ENV_NAMES)
         ;;
       *)
         echo "Unknown config key in ${config_file}: ${key}" >&2
@@ -176,7 +190,7 @@ factory_load_config() {
     return 1
   fi
   if ! factory_is_known_provider "${AGENT_PROVIDER}"; then
-    echo "Unknown AGENT_PROVIDER '${AGENT_PROVIDER}'. Use cursor, claude, or codex." >&2
+    echo "Unknown AGENT_PROVIDER '${AGENT_PROVIDER}'. Use cursor, claude, codex, or gemini." >&2
     return 1
   fi
   if [[ ! "${CLAUDE_MAX_TURNS}" =~ ^[1-9][0-9]*$ ]]; then
@@ -254,7 +268,7 @@ factory_assert_paths() {
 
 factory_unset_secrets() {
   local name
-  unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GITHUB_TOKEN GH_TOKEN || true
+  unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GITHUB_TOKEN GH_TOKEN || true
   IFS=',' read -r -a _factory_secret_names <<< "${SENSITIVE_ENV_NAMES}"
   for name in "${_factory_secret_names[@]}"; do
     name="$(factory_trim "${name}")"
@@ -266,7 +280,7 @@ factory_unset_secrets() {
 
 factory_is_known_provider() {
   case "$1" in
-    cursor|claude|codex) return 0 ;;
+    cursor|claude|codex|gemini) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -276,6 +290,7 @@ factory_provider_model() {
     cursor) printf '%s' "${FACTORY_MODEL}" ;;
     claude) printf '%s' "${CLAUDE_MODEL}" ;;
     codex) printf '%s' "${CODEX_MODEL}" ;;
+    gemini) printf '%s' "${GEMINI_MODEL}" ;;
     *)
       echo "Unknown agent provider: $1" >&2
       return 1
@@ -288,6 +303,7 @@ factory_provider_cli_version() {
     cursor) printf '%s' "${CURSOR_CLI_VERSION}" ;;
     claude) printf '%s' "${CLAUDE_CLI_VERSION}" ;;
     codex) printf '%s' "${CODEX_CLI_VERSION}" ;;
+    gemini) printf '%s' "${GEMINI_CLI_VERSION}" ;;
     *)
       echo "Unknown agent provider: $1" >&2
       return 1
@@ -300,6 +316,7 @@ factory_provider_secret_name() {
     cursor) printf '%s' "CURSOR_API_KEY" ;;
     claude) printf '%s' "ANTHROPIC_API_KEY" ;;
     codex) printf '%s' "OPENAI_API_KEY" ;;
+    gemini) printf '%s' "GEMINI_API_KEY" ;;
     *)
       echo "Unknown agent provider: $1" >&2
       return 1
@@ -323,7 +340,7 @@ factory_resolve_provider() {
   local matches=()
   default_provider="${AGENT_PROVIDER:-cursor}"
   if ! factory_is_known_provider "${default_provider}"; then
-    echo "Unknown AGENT_PROVIDER '${default_provider}'. Use cursor, claude, or codex." >&2
+    echo "Unknown AGENT_PROVIDER '${default_provider}'. Use cursor, claude, codex, or gemini." >&2
     return 1
   fi
 
@@ -334,7 +351,7 @@ factory_resolve_provider() {
       if [[ "${label}" == agent:* ]]; then
         provider="${label#agent:}"
         if ! factory_is_known_provider "${provider}"; then
-          echo "Unknown agent label '${label}'. Use agent:cursor, agent:claude, or agent:codex." >&2
+          echo "Unknown agent label '${label}'. Use agent:cursor, agent:claude, agent:codex, or agent:gemini." >&2
           return 1
         fi
         matches+=("${provider}")
@@ -343,7 +360,7 @@ factory_resolve_provider() {
   fi
 
   if [[ "${#matches[@]}" -gt 1 ]]; then
-    echo "Multiple agent: labels are set (${matches[*]}). Apply only one of agent:cursor, agent:claude, or agent:codex." >&2
+    echo "Multiple agent: labels are set (${matches[*]}). Apply only one of agent:cursor, agent:claude, agent:codex, or agent:gemini." >&2
     return 1
   fi
   if [[ "${#matches[@]}" -eq 1 ]]; then
@@ -374,6 +391,12 @@ factory_require_provider_secret() {
         return 1
       fi
       ;;
+    gemini)
+      if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+        echo "GEMINI_API_KEY is not set." >&2
+        return 1
+      fi
+      ;;
     *)
       echo "Unknown agent provider: ${provider}" >&2
       return 1
@@ -390,6 +413,7 @@ factory_provider_sha256() {
     cursor) key="CURSOR_CLI_SHA256" ;;
     claude) key="CLAUDE_CLI_SHA256" ;;
     codex) key="CODEX_CLI_SHA256" ;;
+    gemini) key="GEMINI_CLI_SHA256" ;;
     *)
       echo "Unknown agent provider: ${provider}" >&2
       return 1
@@ -467,6 +491,14 @@ factory_provider_cli_bin() {
         printf '%s' "${pinned}"
       else
         printf '%s' "codex"
+      fi
+      ;;
+    gemini)
+      pinned="${HOME}/.local/share/antigravity-cli/versions/${GEMINI_CLI_VERSION}/antigravity"
+      if [[ -n "${GEMINI_CLI_VERSION}" && -x "${pinned}" ]]; then
+        printf '%s' "${pinned}"
+      else
+        printf '%s' "agy"
       fi
       ;;
     *)

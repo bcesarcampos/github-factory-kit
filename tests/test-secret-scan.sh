@@ -34,6 +34,20 @@ if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
 fi
 rm -f "${target}/config.env"
 
+printf 'GEMINI_API_KEY=not-a-real-value\n' > "${target}/gemini.env"
+if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should reject a non-empty GEMINI_API_KEY assignment"
+fi
+rm -f "${target}/gemini.env"
+
+# Build a fake Google API key at runtime so the repository never stores a secret-shaped literal.
+fake_google_key="AIza$(printf 'B%.0s' {1..35})"
+printf 'key=%s\n' "${fake_google_key}" > "${target}/google-key.txt"
+if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
+  fail "secret scan should reject a Google API key pattern"
+fi
+rm -f "${target}/google-key.txt"
+
 printf 'DATABASE=postgres://user:pass@localhost/db\n' > "${target}/db.txt"
 if (cd "${target}" && bash .factory/scripts/secret-scan-diff.sh HEAD); then
   fail "secret scan should reject a credentialed connection string"

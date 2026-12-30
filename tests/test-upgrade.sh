@@ -21,6 +21,7 @@ grep -q 'REPO_OWNED=1' "${target}/.factory/factory.config" || fail "upgrade over
 grep -q 'repo-verify' "${target}/.factory/verify.sh" || fail "upgrade overwrote verify.sh"
 grep -q 'holdout-secret-name-only' "${target}/.factory/holdout/custom.txt" || fail "upgrade overwrote holdout"
 [[ -f "${target}/.factory/scripts/agents/cursor.sh" ]] || fail "upgrade must install provider adapters"
+[[ -f "${target}/.factory/scripts/agents/gemini.sh" ]] || fail "upgrade must install the Gemini adapter"
 
 # Local kit edit must be flagged and left in place.
 printf '\n# local edit\n' >> "${target}/.factory/scripts/assert-safe-branch.sh"

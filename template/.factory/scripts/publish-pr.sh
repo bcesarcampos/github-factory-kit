@@ -52,6 +52,10 @@ body_file="${RUNNER_TEMP:-/tmp}/pr-body.md"
   echo "- duration_ms: ${duration_ms}"
   echo "- session_id: ${session_id}"
   echo "- usage: \`${usage}\`"
+  thinking_tokens="$(jq -r '.thinking_tokens // empty' "${ARTIFACT_DIR}/agent-meta.json")"
+  if [[ -n "${thinking_tokens}" ]]; then
+    echo "- thinking_tokens: ${thinking_tokens}"
+  fi
   echo "- Secret scan: Factory diff scan passed."
   echo "- Rollback: close this PR and delete \`${BRANCH}\`. \`${BASE_BRANCH}\` was not modified."
   echo

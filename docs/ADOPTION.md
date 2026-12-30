@@ -31,8 +31,9 @@ Edit `.factory/factory.config`:
 - set `PROTECTED_PATH_REGEX` and optional `ALLOWED_PATH_REGEX`
 - confirm Cursor CLI version and SHA-256 pins for every OS/arch you will use
 - leave `AGENT_PROVIDER=cursor` unless this repository should default to
-  Claude or Codex. See [PROVIDERS.md](PROVIDERS.md).
-- if you select `claude` or `codex`, confirm that provider's model and CLI pins
+  Claude, Codex, or Gemini. See [PROVIDERS.md](PROVIDERS.md).
+- if you select `claude`, `codex`, or `gemini`, confirm that provider's model
+  and CLI pins
 - leave `AUTHORIZED_USERS` empty to allow only the repository owner
 
 Edit `.factory/verify.sh` so it runs lint, typecheck, test, and build.
@@ -45,13 +46,15 @@ invoke those tests from `verify.sh`.
 These steps are not performed by the kit.
 
 1. Add the Actions secret for the provider this repository will run:
-   `CURSOR_API_KEY` for `cursor`, `ANTHROPIC_API_KEY` for `claude`, or
-   `OPENAI_API_KEY` for `codex`. A Cursor-only install still needs only
-   `CURSOR_API_KEY`. Store names in docs and config; never commit the value.
+   `CURSOR_API_KEY` for `cursor`, `ANTHROPIC_API_KEY` for `claude`,
+   `OPENAI_API_KEY` for `codex`, or `GEMINI_API_KEY` for `gemini`. A
+   Cursor-only install still needs only `CURSOR_API_KEY`. Store names in
+   docs and config; never commit the value.
    See [PROVIDERS.md](PROVIDERS.md) and [.env.example](.env.example).
 2. Create the `factory` label, or the label named by `TRIGGER_LABEL`.
    If humans will override the provider per issue, also create `agent:cursor`,
-   `agent:claude`, and `agent:codex`. The Factory never applies labels.
+   `agent:claude`, `agent:codex`, and `agent:gemini`. The Factory never
+   applies labels.
 3. In repository settings, allow GitHub Actions to create pull requests:
    Settings → Actions → General → Workflow permissions. Choose read and write
    permissions if your process uses that setting, and enable
@@ -105,7 +108,8 @@ issue override `AGENT_PROVIDER`.
 2. Review the scope and acceptance criteria.
 3. An authorized user adds the `factory` label, or dispatches Factory with
    `dry_run: false` and the issue number. To override the repository default
-   agent, add exactly one of `agent:cursor`, `agent:claude`, or `agent:codex`
+   agent, add exactly one of `agent:cursor`, `agent:claude`, `agent:codex`,
+   or `agent:gemini`
    before the run starts.
 
 The workflow opens a pull request with a proof summary. Review it, approve CI,

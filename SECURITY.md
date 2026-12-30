@@ -25,8 +25,9 @@ Untrusted:
 - the patch artifact until `verify_patch` and trusted guards accept it
 
 The agent receives only the selected provider secret: `CURSOR_API_KEY`,
-`ANTHROPIC_API_KEY`, or `OPENAI_API_KEY`. For Codex, the workflow maps
-`OPENAI_API_KEY` to `CODEX_API_KEY` only on the step that runs the agent.
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`. For Codex, the
+workflow maps `OPENAI_API_KEY` to `CODEX_API_KEY` only on the step that runs
+the agent. Gemini runs receive `GEMINI_API_KEY` only on that step.
 Publish is the only job with contents and pull-request write permission, and
 it pushes only a prefixed branch.
 

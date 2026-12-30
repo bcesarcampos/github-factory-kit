@@ -130,6 +130,22 @@ cat <<'JSON'
 JSON
 EOF
   chmod +x "${home_dir}/.local/bin/codex"
+
+  cat > "${home_dir}/.local/bin/agy" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "1.6.6"
+    exit 0
+  fi
+done
+printf 'gemini edit\n' >> README.md
+cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","duration_seconds":0.02,"usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+JSON
+EOF
+  chmod +x "${home_dir}/.local/bin/agy"
 }
 
 prepare_repo() {
@@ -165,10 +181,12 @@ run_rounds() {
     export GITHUB_WORKSPACE="${repo}"
     export FACTORY_AGENT_PROVIDER="${provider}"
     export CURSOR_CONFIG_DIR="${home_dir}/.cursor-config"
+    export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
     case "${provider}" in
       cursor) export CURSOR_API_KEY="cursor-test-key" ;;
       claude) export ANTHROPIC_API_KEY="claude-test-key" ;;
       codex) export CODEX_API_KEY="codex-test-key" ;;
+      gemini) export GEMINI_API_KEY="gemini-test-key" ;;
     esac
     bash .factory/scripts/implement-rounds.sh 12 "${base_sha}" "${repo}/.factory/scripts" "${runner_temp}/issue.md"
   )
@@ -195,7 +213,7 @@ assert_meta() {
 
 write_edit_fakes
 
-for provider in cursor claude codex; do
+for provider in cursor claude codex gemini; do
   repo="$(make_temp_repo)"
   runner_temp="$(mktemp -d)"
   prepare_repo "${repo}"
@@ -205,6 +223,7 @@ for provider in cursor claude codex; do
     cursor) assert_meta "${runner_temp}" cursor composer-2.5 11 7 1 ;;
     claude) assert_meta "${runner_temp}" claude sonnet 13 8 1 ;;
     codex) assert_meta "${runner_temp}" codex gpt-6.2-sol 17 9 1 ;;
+    gemini) assert_meta "${runner_temp}" gemini gemini-4-hydrogen 19 6 1 ;;
   esac
   rm -rf "${repo}" "${runner_temp}"
 done
@@ -220,4 +239,4 @@ run_rounds "${repo}" codex "${runner_temp}" \
 assert_meta "${runner_temp}" codex gpt-6.2-sol 34 18 2
 rm -rf "${repo}" "${runner_temp}"
 
-pass "implement-rounds.sh writes a patch and agent-meta.json for cursor, claude, and codex"
+pass "implement-rounds.sh writes a patch and agent-meta.json for cursor, claude, codex, and gemini"

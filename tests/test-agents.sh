@@ -32,6 +32,7 @@ done
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
   echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
   echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GEMINI_API_KEY=${GEMINI_API_KEY:+set}"
   echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
 } > "${TMPDIR}/agent-env.txt"
 printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
@@ -56,6 +57,7 @@ done
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
   echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
   echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GEMINI_API_KEY=${GEMINI_API_KEY:+set}"
   echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
 } > "${TMPDIR}/agent-env.txt"
 printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
@@ -125,6 +127,7 @@ done
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
   echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
   echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GEMINI_API_KEY=${GEMINI_API_KEY:+set}"
   echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
 } > "${TMPDIR}/agent-env.txt"
 printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
@@ -150,6 +153,44 @@ cat <<'JSON'
 JSON
 EOF
 chmod +x "${home_dir}/.local/bin/codex"
+
+cat > "${home_dir}/.local/bin/agy" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "1.6.6"
+    exit 0
+  fi
+done
+{
+  echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
+  echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
+  echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
+  echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GEMINI_API_KEY=${GEMINI_API_KEY:+set}"
+  echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
+  echo "AGY_CLI_DISABLE_AUTO_UPDATE=${AGY_CLI_DISABLE_AUTO_UPDATE:-}"
+} > "${TMPDIR}/agent-env.txt"
+printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
+if [[ -f "${TMPDIR}/gemini-fake-fail" ]]; then
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"ERROR","response":"","error":"gemini fake auth failed","usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0}}
+JSON
+  exit 1
+fi
+if [[ -f "${TMPDIR}/gemini-fake-denied" ]]; then
+  echo "tool call denied by permission rule" >&2
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+JSON
+  exit 0
+fi
+cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","duration_seconds":0.02,"usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4,"cache_read_tokens":0,"total_tokens":29}}
+JSON
+EOF
+chmod +x "${home_dir}/.local/bin/agy"
 
 # Provider selection: missing AGENT_PROVIDER defaults to cursor.
 python3 - <<'PY' "${target}/.factory/factory.config"
@@ -210,12 +251,23 @@ if (
   fail "multiple agent: labels must fail"
 fi
 
-if (
+provider="$(
   cd "${target}"
   # shellcheck disable=SC1091
   source .factory/scripts/lib.sh
   factory_load_config
   ISSUE_LABELS=$'agent:gemini'
+  export ISSUE_LABELS
+  factory_resolve_provider
+)"
+[[ "${provider}" == "gemini" ]] || fail "agent:gemini must override the repo default"
+
+if (
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  ISSUE_LABELS=$'agent:unknown'
   export ISSUE_LABELS
   factory_resolve_provider
 ); then
@@ -253,6 +305,7 @@ export GITHUB_WORKSPACE="${target}"
 export CURSOR_API_KEY="cursor-test-key"
 export ANTHROPIC_API_KEY="should-not-leak"
 export OPENAI_API_KEY="should-not-leak"
+export GEMINI_API_KEY="should-not-leak"
 export GITHUB_TOKEN="should-not-leak"
 export CURSOR_CONFIG_DIR="${home_dir}/.cursor-config"
 export FACTORY_AGENT_PROVIDER=cursor
@@ -261,6 +314,7 @@ grep -q 'CURSOR_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Cursor adapter
 grep -q 'ANTHROPIC_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive ANTHROPIC_API_KEY"
 grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive OPENAI_API_KEY"
 grep -q 'CODEX_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive CODEX_API_KEY"
+grep -q 'GEMINI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive GEMINI_API_KEY"
 grep -q 'GITHUB_TOKEN=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive GITHUB_TOKEN"
 grep -qx -- '-p' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep -p"
 grep -qx -- '--trust' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --trust"
@@ -277,13 +331,14 @@ jq -e '.provider == "cursor" and .model == "composer-2.5" and .session_id == "cu
   "${dump_dir}/cursor.json" >/dev/null || fail "Cursor usage JSON must be normalized"
 
 # Claude path: only ANTHROPIC_API_KEY, normalized usage.
-unset CURSOR_API_KEY OPENAI_API_KEY GITHUB_TOKEN || true
+unset CURSOR_API_KEY OPENAI_API_KEY GEMINI_API_KEY GITHUB_TOKEN || true
 export ANTHROPIC_API_KEY="claude-test-key"
 export FACTORY_AGENT_PROVIDER=claude
 bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/claude.json"
 grep -q 'ANTHROPIC_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Claude adapter must receive ANTHROPIC_API_KEY"
 grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Claude adapter must not receive CURSOR_API_KEY"
 grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Claude adapter must not receive OPENAI_API_KEY"
+grep -q 'GEMINI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Claude adapter must not receive GEMINI_API_KEY"
 grep -qx -- '--bare' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass --bare"
 grep -qx -- '-p' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass -p"
 grep -qx -- '--output-format' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass --output-format"
@@ -292,10 +347,19 @@ jq -e '.provider == "claude" and .model == "sonnet" and .session_id == "claude-s
   "${dump_dir}/claude.json" >/dev/null || fail "Claude usage JSON must be normalized"
 
 # Codex path: only CODEX_API_KEY, normalized usage.
-unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GITHUB_TOKEN || true
+unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY GITHUB_TOKEN || true
 export CODEX_API_KEY="codex-test-key"
 export FACTORY_AGENT_PROVIDER=codex
 bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/codex.json"
+cp "${dump_dir}/agent-env.txt" "${dump_dir}/codex-env.txt"
+cp "${dump_dir}/agent-args.txt" "${dump_dir}/codex-args.txt"
+
+# Gemini path: only GEMINI_API_KEY, auto-update disabled, usage includes thinking tokens.
+unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GITHUB_TOKEN || true
+export GEMINI_API_KEY="gemini-test-key"
+export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
+export FACTORY_AGENT_PROVIDER=gemini
+bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini.json"
 cd "${ROOT}"
 export HOME="${ORIG_HOME}"
 export PATH="${ORIG_PATH}"
@@ -304,16 +368,30 @@ if [[ -n "${ORIG_TMPDIR}" ]]; then
 else
   unset TMPDIR || true
 fi
-grep -q 'CODEX_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Codex adapter must receive CODEX_API_KEY"
-grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Codex adapter must not receive OPENAI_API_KEY"
-grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Codex adapter must not receive CURSOR_API_KEY"
-grep -qx -- '--ask-for-approval' "${dump_dir}/agent-args.txt" || fail "Codex adapter must set approval never"
-grep -qx -- 'never' "${dump_dir}/agent-args.txt" || fail "Codex adapter must set approval never"
-grep -qx -- 'exec' "${dump_dir}/agent-args.txt" || fail "Codex adapter must use codex exec"
-grep -qx -- '--sandbox' "${dump_dir}/agent-args.txt" || fail "Codex adapter must pass --sandbox"
-grep -qx -- 'workspace-write' "${dump_dir}/agent-args.txt" || fail "Codex implement must use workspace-write"
-grep -qx -- '--json' "${dump_dir}/agent-args.txt" || fail "Codex adapter must pass --json"
+grep -q 'CODEX_API_KEY=set' "${dump_dir}/codex-env.txt" || fail "Codex adapter must receive CODEX_API_KEY"
+grep -q 'OPENAI_API_KEY=$' "${dump_dir}/codex-env.txt" || fail "Codex adapter must not receive OPENAI_API_KEY"
+grep -q 'CURSOR_API_KEY=$' "${dump_dir}/codex-env.txt" || fail "Codex adapter must not receive CURSOR_API_KEY"
+grep -q 'GEMINI_API_KEY=$' "${dump_dir}/codex-env.txt" || fail "Codex adapter must not receive GEMINI_API_KEY"
+grep -qx -- '--ask-for-approval' "${dump_dir}/codex-args.txt" || fail "Codex adapter must set approval never"
+grep -qx -- 'never' "${dump_dir}/codex-args.txt" || fail "Codex adapter must set approval never"
+grep -qx -- 'exec' "${dump_dir}/codex-args.txt" || fail "Codex adapter must use codex exec"
+grep -qx -- '--sandbox' "${dump_dir}/codex-args.txt" || fail "Codex adapter must pass --sandbox"
+grep -qx -- 'workspace-write' "${dump_dir}/codex-args.txt" || fail "Codex implement must use workspace-write"
+grep -qx -- '--json' "${dump_dir}/codex-args.txt" || fail "Codex adapter must pass --json"
 jq -e '.provider == "codex" and .model == "gpt-6.2-sol" and .session_id == "codex-session" and .input_tokens == 17 and .output_tokens == 9' \
   "${dump_dir}/codex.json" >/dev/null || fail "Codex usage JSON must be normalized"
+grep -q 'GEMINI_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must receive GEMINI_API_KEY"
+grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not receive CURSOR_API_KEY"
+grep -q 'ANTHROPIC_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not receive ANTHROPIC_API_KEY"
+grep -q 'CODEX_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must not receive CODEX_API_KEY"
+grep -q 'AGY_CLI_DISABLE_AUTO_UPDATE=true' "${dump_dir}/agent-env.txt" || fail "Gemini adapter must disable Antigravity auto-update"
+grep -qx -- '--model' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must pass --model"
+grep -qx -- 'gemini-4-hydrogen' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must keep GEMINI_MODEL"
+grep -qx -- '--settings' "${dump_dir}/agent-args.txt" || fail "Gemini adapter must pass --settings"
+if grep -qx -- '--dangerously-skip-permissions' "${dump_dir}/agent-args.txt"; then
+  fail "Gemini adapter must not pass --dangerously-skip-permissions"
+fi
+jq -e '.provider == "gemini" and .model == "gemini-4-hydrogen" and .session_id == "gemini-session" and .input_tokens == 19 and .output_tokens == 6 and .thinking_tokens == 4' \
+  "${dump_dir}/gemini.json" >/dev/null || fail "Gemini usage JSON must be normalized"
 
 pass "provider selection, secret isolation, usage normalization, and the Cursor adapter contract"

@@ -22,6 +22,7 @@ write_fakes() {
   local cursor_version="$1"
   local claude_version="$2"
   local codex_version="$3"
+  local gemini_version="${4:-1.6.6}"
 
   cat > "${home_dir}/.local/bin/agent" <<EOF
 #!/usr/bin/env bash
@@ -95,6 +96,25 @@ cat <<'JSON'
 JSON
 EOF
   chmod +x "${home_dir}/.local/bin/codex"
+
+  cat > "${home_dir}/.local/bin/agy" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "\$@"; do
+  if [[ "\${arg}" == "--version" ]]; then
+    echo "${gemini_version}"
+    exit 0
+  fi
+done
+printf "%s\n" "\$@" > "\${TMPDIR}/agent-args.txt"
+{
+  echo "AGY_CLI_DISABLE_AUTO_UPDATE=\${AGY_CLI_DISABLE_AUTO_UPDATE:-}"
+} > "\${TMPDIR}/agent-env.txt"
+cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+JSON
+EOF
+  chmod +x "${home_dir}/.local/bin/agy"
 }
 
 run_adapter() {
@@ -108,11 +128,13 @@ run_adapter() {
     export GITHUB_WORKSPACE="${target}"
     export CURSOR_CONFIG_DIR="${home_dir}/.cursor-config"
     export FACTORY_AGENT_PROVIDER="${provider}"
-    unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GITHUB_TOKEN || true
+    unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GITHUB_TOKEN || true
+    export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
     case "${provider}" in
       cursor) export CURSOR_API_KEY="cursor-test-key" ;;
       claude) export ANTHROPIC_API_KEY="claude-test-key" ;;
       codex) export CODEX_API_KEY="codex-test-key" ;;
+      gemini) export GEMINI_API_KEY="gemini-test-key" ;;
     esac
     bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${output}"
   )
@@ -146,8 +168,16 @@ grep -qx -- 'check_for_update_on_startup=false' "${dump_dir}/agent-args.txt" \
 jq -e '.cli_version | test("0\\.180\\.0")' "${dump_dir}/codex.json" >/dev/null \
   || fail "Codex adapter must record the pinned CLI version"
 
+rm -f "${dump_dir}/agent-args.txt" "${dump_dir}/agent-env.txt" "${dump_dir}/gemini.json"
+run_adapter gemini "${dump_dir}/gemini.json" \
+  || fail "Gemini adapter must accept the configured CLI pin"
+grep -q 'AGY_CLI_DISABLE_AUTO_UPDATE=true' "${dump_dir}/agent-env.txt" \
+  || fail "Gemini adapter must set AGY_CLI_DISABLE_AUTO_UPDATE=true"
+jq -e '.cli_version == "1.6.6"' "${dump_dir}/gemini.json" >/dev/null \
+  || fail "Gemini adapter must record the pinned CLI version"
+
 # A version that differs from the pin must fail before the agent starts.
-write_fakes "2026.12.29-c9d2c23" "2.1.358 (Claude Code fake)" "codex-cli 0.181.0"
+write_fakes "2026.12.29-c9d2c23" "2.1.358 (Claude Code fake)" "codex-cli 0.181.0" "1.6.7"
 
 rm -f "${dump_dir}/agent-args.txt" "${dump_dir}/cursor-mismatch.json"
 set +e
@@ -192,6 +222,20 @@ printf '%s\n' "${codex_mismatch_out}" | grep -q '0.181.0' \
   || fail "Codex mismatch error must name the version about to run"
 [[ ! -f "${dump_dir}/agent-args.txt" ]] \
   || fail "Codex adapter must not start the agent after a version mismatch"
+
+rm -f "${dump_dir}/agent-args.txt" "${dump_dir}/gemini-mismatch.json"
+set +e
+gemini_mismatch_out="$(run_adapter gemini "${dump_dir}/gemini-mismatch.json" 2>&1)"
+gemini_mismatch_status=$?
+set -e
+[[ "${gemini_mismatch_status}" -ne 0 ]] \
+  || fail "Gemini adapter must fail when the CLI version differs from GEMINI_CLI_VERSION"
+printf '%s\n' "${gemini_mismatch_out}" | grep -q '1.6.6' \
+  || fail "Gemini mismatch error must name the configured pin"
+printf '%s\n' "${gemini_mismatch_out}" | grep -q '1.6.7' \
+  || fail "Gemini mismatch error must name the version about to run"
+[[ ! -f "${dump_dir}/agent-args.txt" ]] \
+  || fail "Gemini adapter must not start the agent after a version mismatch"
 
 # If the PATH launcher was retargeted, still run the checksum-verified install path.
 write_fakes "2026.12.29-c9d2c23" "2.1.352 (Claude Code fake)" "codex-cli 0.180.0"

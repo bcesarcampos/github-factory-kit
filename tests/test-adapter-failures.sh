@@ -93,6 +93,41 @@ JSON
 EOF
 chmod +x "${home_dir}/.local/bin/codex"
 
+cat > "${home_dir}/.local/bin/agy" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "1.6.6"
+    exit 0
+  fi
+done
+if [[ -f "${TMPDIR}/gemini-fake-fail" ]]; then
+  echo "gemini fake auth failed" >&2
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"ERROR","response":"","error":"gemini fake auth failed","usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0}}
+JSON
+  exit 1
+fi
+if [[ -f "${TMPDIR}/gemini-fake-denied" ]]; then
+  echo "tool call denied by permission rule" >&2
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+JSON
+  exit 0
+fi
+if [[ -f "${TMPDIR}/gemini-fake-nonsuccess" ]]; then
+  cat <<'JSON'
+{"conversation_id":"gemini-session","status":"CANCELED","response":"","error":"canceled","usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0}}
+JSON
+  exit 0
+fi
+cat <<'JSON'
+{"conversation_id":"gemini-session","status":"SUCCESS","response":"gemini-ok","usage":{"input_tokens":19,"output_tokens":6,"thinking_tokens":4}}
+JSON
+EOF
+chmod +x "${home_dir}/.local/bin/agy"
+
 ORIG_HOME="${HOME}"
 ORIG_PATH="${PATH}"
 ORIG_TMPDIR="${TMPDIR:-}"
@@ -146,6 +181,35 @@ printf '%s\n' "${claude_fail_out}" | grep -q 'claude fake auth failed' \
   || fail "Claude adapter must print result from the raw error JSON"
 printf '%s\n' "${claude_fail_out}" | grep -q 'claude-test-key' \
   && fail "Claude adapter must not print the API key"
+
+# Gemini non-SUCCESS and silent permission denial must fail the round.
+unset ANTHROPIC_API_KEY
+export FACTORY_AGENT_PROVIDER=gemini
+export GEMINI_API_KEY="gemini-test-key"
+export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
+touch "${dump_dir}/gemini-fake-fail"
+set +e
+gemini_fail_out="$(bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-fail.json" 2>&1)"
+gemini_fail_status=$?
+set -e
+[[ "${gemini_fail_status}" -ne 0 ]] || fail "Gemini adapter must fail when the CLI exits non-zero"
+printf '%s\n' "${gemini_fail_out}" | grep -q 'gemini fake auth failed' \
+  || fail "Gemini adapter must print the CLI error"
+printf '%s\n' "${gemini_fail_out}" | grep -q 'gemini-test-key' \
+  && fail "Gemini adapter must not print the API key"
+rm -f "${dump_dir}/gemini-fake-fail"
+
+touch "${dump_dir}/gemini-fake-nonsuccess"
+if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-nonsuccess.json" >/dev/null 2>&1; then
+  fail "Gemini adapter must fail when status is not SUCCESS"
+fi
+rm -f "${dump_dir}/gemini-fake-nonsuccess"
+
+touch "${dump_dir}/gemini-fake-denied"
+if bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied.json" >/dev/null 2>&1; then
+  fail "Gemini adapter must fail when a tool action was denied"
+fi
+rm -f "${dump_dir}/gemini-fake-denied"
 
 cd "${ROOT}"
 export HOME="${ORIG_HOME}"
