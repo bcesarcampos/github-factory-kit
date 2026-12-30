@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.0
+
+- Add Gemini as a fourth agent provider. `AGENT_PROVIDER=gemini` and the
+  per-issue label `agent:gemini` select Google's Antigravity CLI (`agy`)
+  with `GEMINI_API_KEY`. Cursor remains the default.
+- Pin Antigravity CLI 1.6.6 by SHA-256 for linux/x64, linux/arm64, and
+  darwin/arm64, disable auto-update, run the versioned install path, and
+  fail closed on a version mismatch before every round.
+- Authenticate Gemini runs with `modelProvider: gemini` plus
+  `GEMINI_API_KEY` only. Deny git, gh, sudo, curl, wget, and ssh, keep
+  protected-path guards, and fail a round whose status is not SUCCESS or
+  whose tool actions were denied.
+- Record Gemini input, output, and thinking tokens in the pull request proof.
+- Keep upgraded repositories working when their repo-owned `factory.config`
+  does not yet contain the new Gemini keys.
+
 ## v0.2.3
 
 - Keep every agent round on the checksum-verified CLI pin. Cursor runs pass

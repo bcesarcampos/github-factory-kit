@@ -99,6 +99,17 @@ jobs:
             exit 1
           fi
           echo "CURSOR_API_KEY is present."
+      - name: Confirm GEMINI_API_KEY is present
+        if: needs.authorize.outputs.agent_provider == 'gemini'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GEMINI_API_KEY}" ]]; then
+            echo "GEMINI_API_KEY is not configured."
+            exit 1
+          fi
+          echo "GEMINI_API_KEY is present."
       - name: Confirm ANTHROPIC_API_KEY is present
         if: needs.authorize.outputs.agent_provider == 'claude'
         env:
@@ -139,6 +150,26 @@ jobs:
           set -euo pipefail
           export PATH="${HOME}/.local/bin:${PATH}"
           DISABLE_AUTOUPDATER=1 DISABLE_UPDATES=1 claude --version
+          cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
+          You are validating Factory authentication. Do not modify any files.
+          Reply with only this JSON object and no markdown:
+          {"ok":true,"check":"factory-dry-run"}
+          EOF
+          bash .factory/scripts/run-agent.sh dry-run \
+            "${RUNNER_TEMP}/dry-run-prompt.txt" \
+            "${RUNNER_TEMP}/dry-run-result.json"
+          jq -e '.result' "${RUNNER_TEMP}/dry-run-result.json" >/dev/null
+          echo "Dry-run agent JSON accepted."
+      - name: Check Gemini CLI version and authenticate with a read-only prompt
+        if: needs.authorize.outputs.agent_provider == 'gemini'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CONFIG_DIR: ${{ runner.temp }}/gemini-factory-config
+          FACTORY_AGENT_PROVIDER: gemini
+        run: |
+          set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          AGY_CLI_DISABLE_AUTO_UPDATE=true agy --version
           cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
           You are validating Factory authentication. Do not modify any files.
           Reply with only this JSON object and no markdown:
@@ -277,6 +308,21 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FACTORY_AGENT_PROVIDER: claude
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+          BASE_SHA: ${{ steps.meta.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/implement-rounds.sh" \
+            "${ISSUE_NUMBER}" \
+            "${BASE_SHA}" \
+            "${RUNNER_TEMP}/trusted-scripts" \
+            "${RUNNER_TEMP}/issue.md"
+      - name: Run Gemini agent rounds
+        if: needs.authorize.outputs.agent_provider == 'gemini'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CONFIG_DIR: ${{ runner.temp }}/gemini-factory-config
+          FACTORY_AGENT_PROVIDER: gemini
           ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
           BASE_SHA: ${{ steps.meta.outputs.base_sha }}
         run: |

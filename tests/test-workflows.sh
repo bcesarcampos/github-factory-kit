@@ -132,6 +132,8 @@ grep -q "ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}" "${factory_yml}" 
   || fail "Claude steps must read ANTHROPIC_API_KEY from secrets"
 grep -q "OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}" "${factory_yml}" \
   || fail "Codex agent steps must read OPENAI_API_KEY from secrets"
+grep -q "GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}" "${factory_yml}" \
+  || fail "Gemini agent steps must read GEMINI_API_KEY from secrets"
 if grep -q "CODEX_API_KEY: \${{ secrets\." "${factory_yml}"; then
   fail "CODEX_API_KEY must not be a GitHub secret mapping"
 fi

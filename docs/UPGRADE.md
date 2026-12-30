@@ -20,6 +20,27 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.2.3 to 0.3.0
+
+`upgrade.sh` updates the Factory workflow, kit scripts, `VERSION`, and
+`MANIFEST`. It adds the Gemini adapter and the pinned Antigravity CLI
+installer. Repo-owned files stay unchanged.
+
+An upgraded repository whose `.factory/factory.config` has no Gemini keys
+keeps running Cursor, Claude, or Codex. Missing `GEMINI_MODEL`,
+`GEMINI_CLI_VERSION`, and Gemini SHA-256 pins use kit defaults. To run
+Gemini after the upgrade:
+
+1. Add the `GEMINI_API_KEY` Actions secret.
+2. Optionally set `AGENT_PROVIDER=gemini`, or create the `agent:gemini`
+   label for a per-issue override.
+3. Optionally add `GEMINI_MODEL`, `GEMINI_CLI_VERSION`, and the Gemini
+   SHA-256 pins if you want those values in the repo-owned config.
+4. Add `GEMINI_API_KEY` to `SENSITIVE_ENV_NAMES` if that key is set in the
+   repo-owned config. The kit also appends the name when it is missing.
+
+See [PROVIDERS.md](PROVIDERS.md).
+
 ## 0.2.2 to 0.2.3
 
 `upgrade.sh` updates the provider adapters, CLI installers, Factory workflow,

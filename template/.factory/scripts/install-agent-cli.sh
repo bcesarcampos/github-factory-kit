@@ -13,7 +13,7 @@ if [[ -z "${PROVIDER}" ]]; then
   PROVIDER="$(factory_resolve_provider)"
 fi
 if ! factory_is_known_provider "${PROVIDER}"; then
-  echo "Unknown agent provider '${PROVIDER}'. Use cursor, claude, or codex." >&2
+  echo "Unknown agent provider '${PROVIDER}'. Use cursor, claude, codex, or gemini." >&2
   exit 1
 fi
 
@@ -26,5 +26,8 @@ case "${PROVIDER}" in
     ;;
   codex)
     bash "${SCRIPT_DIR}/install-codex-cli.sh"
+    ;;
+  gemini)
+    bash "${SCRIPT_DIR}/install-gemini-cli.sh"
     ;;
 esac

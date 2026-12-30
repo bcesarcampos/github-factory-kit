@@ -98,8 +98,11 @@ expect_provider "${out}" claude "issues event with agent:claude"
 run_authorize "${out}" issues factory 12 "" "" $'factory\nagent:codex'
 expect_provider "${out}" codex "issues event with agent:codex"
 
+run_authorize "${out}" issues factory 12 "" "" $'factory\nagent:gemini'
+expect_provider "${out}" gemini "issues event with agent:gemini"
+
 # No agent label uses the repo default, for each supported default.
-for provider in cursor claude codex; do
+for provider in cursor claude codex gemini; do
   set_default_provider "${provider}"
   run_authorize "${out}" issues factory 12 "" "" factory
   expect_provider "${out}" "${provider}" "issues event with default ${provider}"
@@ -113,14 +116,17 @@ expect_provider "${out}" claude "workflow_dispatch with agent:claude"
 run_authorize "${out}" workflow_dispatch "" "" false 12 agent:codex
 expect_provider "${out}" codex "workflow_dispatch with agent:codex"
 
-for provider in cursor claude codex; do
+run_authorize "${out}" workflow_dispatch "" "" false 12 agent:gemini
+expect_provider "${out}" gemini "workflow_dispatch with agent:gemini"
+
+for provider in cursor claude codex gemini; do
   set_default_provider "${provider}"
   run_authorize "${out}" workflow_dispatch "" "" false 12 factory
   expect_provider "${out}" "${provider}" "workflow_dispatch with default ${provider}"
 done
 
 # dry_run without an issue number uses the repo default.
-for provider in cursor claude codex; do
+for provider in cursor claude codex gemini; do
   set_default_provider "${provider}"
   run_authorize "${out}" workflow_dispatch "" "" true "" ""
   expect_provider "${out}" "${provider}" "dry_run without issue uses default ${provider}"

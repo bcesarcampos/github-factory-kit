@@ -35,6 +35,8 @@ if [[ "${1:-}" == "--github-output" ]]; then
     echo "claude_cli_version=${CLAUDE_CLI_VERSION}"
     echo "codex_model=${CODEX_MODEL}"
     echo "codex_cli_version=${CODEX_CLI_VERSION}"
+    echo "gemini_model=${GEMINI_MODEL}"
+    echo "gemini_cli_version=${GEMINI_CLI_VERSION}"
     echo "max_agent_rounds=${MAX_AGENT_ROUNDS}"
     echo "verify_script=${VERIFY_SCRIPT}"
   } >> "${GITHUB_OUTPUT}"

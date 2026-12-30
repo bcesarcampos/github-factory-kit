@@ -49,6 +49,9 @@ line_has_real_secret() {
   if grep -Eq 'sk-[A-Za-z0-9]{20,}' <<<"${line}"; then
     return 0
   fi
+  if grep -Eq 'AIza[0-9A-Za-z_-]{35}' <<<"${line}"; then
+    return 0
+  fi
   if grep -Eq '[A-Za-z][A-Za-z0-9+.-]*://[^/@[:space:]]+:[^/@[:space:]]+@' <<<"${line}"; then
     return 0
   fi

@@ -2,7 +2,8 @@
 
 github-factory-kit turns a labeled GitHub issue into a verified pull request.
 A headless coding agent edits files in GitHub Actions. The default agent is the
-Cursor CLI. A repository can also select Claude Code or OpenAI Codex. Deterministic
+Cursor CLI. A repository can also select Claude Code, OpenAI Codex, or
+Gemini through the Antigravity CLI. Deterministic
 scripts then check the patch, re-run the repository's own verification on a clean
 base commit, and open a pull request for human review.
 
@@ -79,8 +80,9 @@ Repo-owned files in a target repository are `.factory/factory.config`,
   and `wget` are denied; package managers are not.
 - The Cursor CLI sandbox is disabled because it is unavailable on hosted Linux
   runners and untested on macOS.
-- Claude Code and Codex CLI sandbox and permission flags have been checked
-  against the pinned versions. Kit CI does not make paid provider API calls.
+- Claude Code, Codex, and Antigravity CLI sandbox and permission flags have
+  been checked against the pinned versions. Kit CI does not make paid
+  provider API calls.
 - The ESLint `eol-last` rule is deprecated. Keep files ending with a newline.
 
 ## License

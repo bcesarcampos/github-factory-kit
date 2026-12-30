@@ -20,6 +20,7 @@ bash "${ROOT}/scripts/install.sh" "${target}" >/dev/null
 [[ -x "${target}/.factory/scripts/agents/cursor.sh" ]] || fail "cursor adapter should be executable"
 [[ -x "${target}/.factory/scripts/agents/claude.sh" ]] || fail "claude adapter should be executable"
 [[ -x "${target}/.factory/scripts/agents/codex.sh" ]] || fail "codex adapter should be executable"
+[[ -x "${target}/.factory/scripts/agents/gemini.sh" ]] || fail "gemini adapter should be executable"
 
 printf 'CUSTOM=1\n' > "${target}/.factory/factory.config"
 if bash "${ROOT}/scripts/install.sh" "${target}" >/dev/null 2>&1; then
