@@ -156,6 +156,7 @@ run_rounds() {
     export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
     export RUNNER_TEMP="${runner_temp}"
     export TMPDIR="${runner_temp}"
+    export GITHUB_WORKSPACE="${repo}"
     export FACTORY_AGENT_PROVIDER="${provider}"
     export CURSOR_CONFIG_DIR="${home_dir}/.cursor-config"
     case "${provider}" in

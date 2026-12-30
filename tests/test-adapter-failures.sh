@@ -96,6 +96,7 @@ cd "${target}"
 export HOME="${home_dir}"
 export TMPDIR="${dump_dir}"
 export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
+export GITHUB_WORKSPACE="${target}"
 
 # Transient Codex reconnect error followed by turn.completed must succeed.
 export FACTORY_AGENT_PROVIDER=codex
