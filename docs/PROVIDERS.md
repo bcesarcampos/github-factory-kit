@@ -62,6 +62,15 @@ See [ADOPTION.md](ADOPTION.md) for repository setup and
 Installers download an exact version and fail closed if the SHA-256 does not
 match. Do not use `@latest`.
 
+Each adapter then checks the CLI version again immediately before the agent
+starts, in every round. If the reported version differs from the configured
+pin, the run fails with a mismatch error and the agent is not started.
+
+Cursor runs pass `--disable-auto-update` and invoke the versioned install
+under `~/.local/share/cursor-agent/versions/<pin>/`. Claude runs set
+`DISABLE_AUTOUPDATER=1` and `DISABLE_UPDATES=1`. Codex runs set
+`check_for_update_on_startup=false`.
+
 Claude runs are also bounded by `CLAUDE_MAX_TURNS`.
 
 ## Proof

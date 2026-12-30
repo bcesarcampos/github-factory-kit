@@ -21,10 +21,12 @@ mkdir -p "${home_dir}/.local/bin" "${home_dir}/.cursor-config"
 cat > "${home_dir}/.local/bin/agent" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "cursor-agent-fake 0.1.2"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "2026.12.23-045d656"
+    exit 0
+  fi
+done
 {
   echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
@@ -43,10 +45,12 @@ cp "${home_dir}/.local/bin/agent" "${home_dir}/.local/bin/cursor-agent"
 cat > "${home_dir}/.local/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "2.1.352 (Claude Code fake)"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "2.1.352 (Claude Code fake)"
+    exit 0
+  fi
+done
 {
   echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
@@ -110,10 +114,12 @@ chmod +x "${home_dir}/.local/bin/claude"
 cat > "${home_dir}/.local/bin/codex" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "codex-cli 0.180.0-fake"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "codex-cli 0.180.0"
+    exit 0
+  fi
+done
 {
   echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
   echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
@@ -265,6 +271,7 @@ grep -qx -- 'json' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must kee
 grep -qx -- '--model' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --model"
 grep -qx -- 'composer-2.5' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep FACTORY_MODEL"
 grep -qx -- '--disable-project-configs' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --disable-project-configs"
+grep -qx -- '--disable-auto-update' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must pass --disable-auto-update"
 grep -qx -- '--force' "${dump_dir}/agent-args.txt" || fail "Cursor implement mode must keep --force"
 jq -e '.provider == "cursor" and .model == "composer-2.5" and .session_id == "cursor-session" and .input_tokens == 11 and .output_tokens == 7 and .usage.input_tokens == 11' \
   "${dump_dir}/cursor.json" >/dev/null || fail "Cursor usage JSON must be normalized"

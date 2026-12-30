@@ -21,10 +21,12 @@ printf 'adapter prompt\n' > "${dump_dir}/prompt.txt"
 cat > "${home_dir}/.local/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "2.1.352 (Claude Code fake)"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "2.1.352 (Claude Code fake)"
+    exit 0
+  fi
+done
 if [[ -f "${TMPDIR}/claude-fake-fail" ]]; then
   cat <<'JSON'
 {"type":"result","subtype":"error","is_error":true,"result":"claude fake auth failed"}
@@ -40,10 +42,12 @@ chmod +x "${home_dir}/.local/bin/claude"
 cat > "${home_dir}/.local/bin/codex" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "codex-cli 0.180.0-fake"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "codex-cli 0.180.0"
+    exit 0
+  fi
+done
 if [[ ! -t 0 ]]; then
   cat >/dev/null || true
 fi

@@ -27,6 +27,7 @@ CONFIG_DIR="${CURSOR_CONFIG_DIR:?CURSOR_CONFIG_DIR is required}"
 SAFE_PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 SAFE_HOME="${HOME}"
 SAFE_KEY="${CURSOR_API_KEY}"
+CURSOR_BIN="$(factory_provider_cli_bin cursor)"
 
 run_agent() {
   env -i \
@@ -42,12 +43,11 @@ run_agent() {
 
 PROMPT="$(cat "${PROMPT_FILE}")"
 RAW_FILE="${OUTPUT_FILE}.raw"
-CLI_VERSION="$(run_agent agent --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}')"
-if [[ -z "${CLI_VERSION}" ]]; then
-  CLI_VERSION="${CURSOR_CLI_VERSION}"
-fi
+CLI_VERSION="$(run_agent "${CURSOR_BIN}" --disable-auto-update --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}' || true)"
+factory_assert_cli_pin cursor "${CLI_VERSION}"
 
 COMMON_ARGS=(
+  --disable-auto-update
   -p
   --trust
   # Hosted Linux runners block the CLI sandbox, and macOS sandbox support is untested.
@@ -63,10 +63,10 @@ cd "${WORKSPACE}"
 
 case "${MODE}" in
   dry-run)
-    run_agent agent "${COMMON_ARGS[@]}" --mode ask "${PROMPT}" > "${RAW_FILE}"
+    run_agent "${CURSOR_BIN}" "${COMMON_ARGS[@]}" --mode ask "${PROMPT}" > "${RAW_FILE}"
     ;;
   implement|retry)
-    run_agent agent "${COMMON_ARGS[@]}" --force "${PROMPT}" > "${RAW_FILE}"
+    run_agent "${CURSOR_BIN}" "${COMMON_ARGS[@]}" --force "${PROMPT}" > "${RAW_FILE}"
     ;;
   *)
     echo "Unknown agent mode: ${MODE}" >&2

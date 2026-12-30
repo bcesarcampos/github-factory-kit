@@ -26,6 +26,7 @@ SAFE_PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 SAFE_HOME="${HOME}"
 SAFE_KEY="${ANTHROPIC_API_KEY}"
 VERIFY_CMD="${VERIFY_SCRIPT:-.factory/verify.sh}"
+CLAUDE_BIN="$(factory_provider_cli_bin claude)"
 
 run_agent() {
   env -i \
@@ -35,15 +36,15 @@ run_agent() {
     LANG="${LANG:-C.UTF-8}" \
     TMPDIR="${TMPDIR:-/tmp}" \
     ANTHROPIC_API_KEY="${SAFE_KEY}" \
+    DISABLE_AUTOUPDATER=1 \
+    DISABLE_UPDATES=1 \
     "$@"
 }
 
 PROMPT="$(cat "${PROMPT_FILE}")"
 RAW_FILE="${OUTPUT_FILE}.raw"
-CLI_VERSION="$(run_agent claude --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}')"
-if [[ -z "${CLI_VERSION}" ]]; then
-  CLI_VERSION="${CLAUDE_CLI_VERSION}"
-fi
+CLI_VERSION="$(run_agent "${CLAUDE_BIN}" --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}' || true)"
+factory_assert_cli_pin claude "${CLI_VERSION}"
 
 # Pre-approve only the tools implement needs. Bash is limited to the repo
 # verify command. Deny git/gh/sudo/curl/wget/ssh even if a broader Bash
@@ -90,14 +91,14 @@ print_claude_error() {
 set +e
 case "${MODE}" in
   dry-run)
-    run_agent claude "${COMMON_ARGS[@]}" \
+    run_agent "${CLAUDE_BIN}" "${COMMON_ARGS[@]}" \
       --tools "Read" \
       --allowedTools "Read" \
       -- "${PROMPT}" > "${RAW_FILE}"
     cli_status=$?
     ;;
   implement|retry)
-    run_agent claude "${COMMON_ARGS[@]}" \
+    run_agent "${CLAUDE_BIN}" "${COMMON_ARGS[@]}" \
       --tools "Read,Edit,Write,Bash" \
       --allowedTools "Read,Edit,Write,$(IFS=','; printf '%s' "${ALLOWED_BASH[*]}")" \
       -- "${PROMPT}" > "${RAW_FILE}"

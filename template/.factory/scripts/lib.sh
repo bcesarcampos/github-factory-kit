@@ -438,3 +438,77 @@ factory_is_placeholder_sha() {
   local value="$1"
   [[ -z "${value}" || "${value}" == "PLACEHOLDER" || "${value}" == "TODO" ]]
 }
+
+# Prefer the checksum-verified install path. Fall back to PATH for tests that
+# provide a fake CLI and do not unpack a real pinned release.
+factory_provider_cli_bin() {
+  local provider="$1"
+  local pinned=""
+  case "${provider}" in
+    cursor)
+      pinned="${HOME}/.local/share/cursor-agent/versions/${CURSOR_CLI_VERSION}/cursor-agent"
+      if [[ -n "${CURSOR_CLI_VERSION}" && -x "${pinned}" ]]; then
+        printf '%s' "${pinned}"
+      else
+        printf '%s' "agent"
+      fi
+      ;;
+    claude)
+      pinned="${HOME}/.local/share/claude-code/versions/${CLAUDE_CLI_VERSION}/claude"
+      if [[ -n "${CLAUDE_CLI_VERSION}" && -x "${pinned}" ]]; then
+        printf '%s' "${pinned}"
+      else
+        printf '%s' "claude"
+      fi
+      ;;
+    codex)
+      pinned="${HOME}/.local/share/codex/versions/${CODEX_CLI_VERSION}/bin/codex"
+      if [[ -n "${CODEX_CLI_VERSION}" && -x "${pinned}" ]]; then
+        printf '%s' "${pinned}"
+      else
+        printf '%s' "codex"
+      fi
+      ;;
+    *)
+      echo "Unknown agent provider: ${provider}" >&2
+      return 1
+      ;;
+  esac
+}
+
+factory_cli_output_has_pin() {
+  local reported="$1"
+  local pin="$2"
+  local token
+  local tokens=()
+  read -r -a tokens <<< "${reported}"
+  for token in "${tokens[@]}"; do
+    token="${token#(}"
+    token="${token%)}"
+    token="${token%,}"
+    if [[ "${token}" == "${pin}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Fail closed unless the CLI about to run reports the configured pin.
+factory_assert_cli_pin() {
+  local provider="$1"
+  local reported="$2"
+  local pin
+  pin="$(factory_provider_cli_version "${provider}")"
+  if [[ -z "${pin}" ]]; then
+    echo "${provider} CLI version pin is not set in factory.config." >&2
+    return 1
+  fi
+  if [[ -z "${reported}" ]]; then
+    echo "${provider} CLI did not report a version. Expected pinned version ${pin}." >&2
+    return 1
+  fi
+  if ! factory_cli_output_has_pin "${reported}" "${pin}"; then
+    echo "${provider} CLI version mismatch: about to run '${reported}', but the configured pin is ${pin}." >&2
+    return 1
+  fi
+}

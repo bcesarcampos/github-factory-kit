@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.3
+
+- Keep every agent round on the checksum-verified CLI pin. Cursor runs pass
+  `--disable-auto-update` and invoke the versioned install path. Claude runs
+  set `DISABLE_AUTOUPDATER=1` and `DISABLE_UPDATES=1`. Codex runs set
+  `check_for_update_on_startup=false`.
+- Fail before the agent starts if the CLI version about to run differs from
+  the configured pin. A mismatch is no longer recorded as a successful round.
+
 ## v0.2.2
 
 - Pass the Claude prompt after `--` so `--allowedTools` does not swallow it.
