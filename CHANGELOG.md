@@ -11,8 +11,9 @@
   unchanged files, and paths the agent may not change are left untouched. The
   final-newline guard still fails on anything left over.
 - Bound the failure log copied into a retry prompt to 65536 bytes, keep the
-  guard messages and the end of the log, and say in the prompt that the log
-  was shortened. The job output still prints the full log.
+  guard messages, unique `error:` lines from the whole log, and the end of the
+  log, and say in the prompt that the log was shortened. Each of those blocks
+  has its own line and byte cap. The job output still prints the full log.
 
 ## v0.3.1
 

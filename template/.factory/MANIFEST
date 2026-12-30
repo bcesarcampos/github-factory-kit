@@ -18,7 +18,7 @@ cbe1d727b3455b0149463e4a777b79a4df0a7e3e760aeedbe2a87debc647d0a3  .factory/scrip
 819fb6ffa702984c51d7fc1e1c51d4fdcfa1d9b5e15c6f93a7fd12f2db171aae  .factory/scripts/install-codex-cli.sh
 bbf40a926219422fa3e812ef5181fdb0234d689ef7003976c0aaed2d4665116c  .factory/scripts/install-cursor-cli.sh
 ed94c5d8ab4a32fb098510aef3d20d71c4e2ee679f798c53ec12969dd3d5075c  .factory/scripts/install-gemini-cli.sh
-7599ea166df86415255dc8aa7d24455fef47d0c42d24750ee236bb6aa35127ec  .factory/scripts/lib.sh
+f0a8fd8b1114cc58d224070a4713397910ee83762b1f9befd1130ffc323381a6  .factory/scripts/lib.sh
 72196095ec5ae596a5a26abcab5c16e41debe8a24e1ef541523293412f3fd7c5  .factory/scripts/load-config.sh
 6beea379628defaca97fb60cd2495399e2a162a030a3ecd5d3c636544f9b6649  .factory/scripts/publish-pr.sh
 eaca38e7899a7abe0ed4122c37eacc8b7d9ecbb75ca1b74646656a4c94137524  .factory/scripts/repair-final-newline.sh

@@ -148,7 +148,7 @@ case "${scenario}" in
       printf 'still missing newline\n' > leftover.txt
     fi
     ;;
-  huge-log|ok)
+  huge-log|compiler-error|ok)
     printf 'agent edit\n' >> README.md
     ;;
   *)
@@ -190,6 +190,32 @@ if [[ ! -f "${RUNNER_TEMP}/verify-seen" ]]; then
     i=$((i + 1))
   done
   echo "UNIQUE-END-MARKER-VERIFY-FAILED"
+  exit 1
+fi
+test -s README.md
+echo "VERIFY-PASS-MARKER"
+EOF
+      ;;
+    compiler-error-once)
+      cat > "${repo}/.factory/verify.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ! -f "${RUNNER_TEMP}/verify-seen" ]]; then
+  touch "${RUNNER_TEMP}/verify-seen"
+  i=1
+  while [[ "${i}" -le 200 ]]; do
+    printf 'padding-before-error-%s-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "${i}"
+    i=$((i + 1))
+  done
+  echo "Foo.swift:12:5: error: cannot find 'bar' in scope"
+  echo "Foo.swift:12:5: ERROR: cannot find 'bar' in scope"
+  echo "Foo.swift:12:5: error: cannot find 'bar' in scope"
+  i=1
+  while [[ "${i}" -le 4000 ]]; do
+    printf 'CompileSwift normal arm64 /tmp/VeryLongCompilerCommandLine-%s-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "${i}"
+    i=$((i + 1))
+  done
+  echo "UNIQUE-END-MARKER-COMPILER-FAILED"
   exit 1
 fi
 test -s README.md
@@ -370,6 +396,36 @@ grep -qi 'shortened' "${runner_temp}/prompt-round-2.txt" \
 grep -q 'Protected path guard passed.' "${runner_temp}/prompt-round-2.txt" \
   || fail "bounded retry prompt must keep the guard messages from the start of the log"
 rm -f "${round_output}"
+rm -rf "${repo}" "${runner_temp}"
+
+# A compiler error in the middle of a huge log must survive shortening, along
+# with the end of the log, and the retry prompt must stay inside the size limit.
+repo="$(make_temp_repo)"
+runner_temp="$(mktemp -d)"
+prepare_repo "${repo}" compiler-error-once
+write_edit_script "${runner_temp}"
+printf 'compiler-error\n' > "${runner_temp}/scenario"
+if ! run_rounds "${repo}" cursor "${runner_temp}"; then
+  fail "compiler-error log on round 1 should retry and then pass"
+fi
+[[ -f "${runner_temp}/verify-round-1.log" ]] || fail "full compiler verify log must be kept"
+log_bytes="$(wc -c < "${runner_temp}/verify-round-1.log" | tr -d '[:space:]')"
+[[ "${log_bytes}" -gt 200000 ]] || fail "compiler verify log should be large, got ${log_bytes} bytes"
+grep -q "Foo.swift:12:5: error: cannot find 'bar' in scope" "${runner_temp}/verify-round-1.log" \
+  || fail "full verify log must keep the compiler error"
+grep -q 'UNIQUE-END-MARKER-COMPILER-FAILED' "${runner_temp}/verify-round-1.log" \
+  || fail "full verify log must keep the compiler end marker"
+[[ -f "${runner_temp}/prompt-round-2.txt" ]] || fail "compiler-error retry prompt was not written"
+prompt_bytes="$(wc -c < "${runner_temp}/prompt-round-2.txt" | tr -d '[:space:]')"
+[[ "${prompt_bytes}" -lt 80000 ]] || fail "compiler-error retry prompt must stay bounded, got ${prompt_bytes} bytes"
+grep -q "Foo.swift:12:5: error: cannot find 'bar' in scope" "${runner_temp}/prompt-round-2.txt" \
+  || fail "bounded retry prompt must keep the compiler error from the middle of the log"
+grep -q 'UNIQUE-END-MARKER-COMPILER-FAILED' "${runner_temp}/prompt-round-2.txt" \
+  || fail "bounded retry prompt must still include the end of the compiler log"
+grep -qi 'shortened' "${runner_temp}/prompt-round-2.txt" \
+  || fail "compiler-error retry prompt must say that the log was shortened"
+grep -q 'Protected path guard passed.' "${runner_temp}/prompt-round-2.txt" \
+  || fail "compiler-error retry prompt must keep the guard messages"
 rm -rf "${repo}" "${runner_temp}"
 
 pass "implement rounds retry guard failures, repair missing newlines, and bound retry logs"

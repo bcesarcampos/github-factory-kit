@@ -32,7 +32,9 @@ The job then stopped at the final guards and did not start the next round.
 v0.3.2 fails the round when any of those checks fail, retries up to
 `MAX_AGENT_ROUNDS`, repairs a missing final newline on writable text files
 the agent may change, and bounds the failure log copied into the retry
-prompt. Final guards after the last round stay in place.
+prompt. The shortened prompt keeps guard messages, unique `error:` lines
+from the whole log, and the end of the log. Final guards after the last
+round stay in place.
 
 ## 0.3.0 to 0.3.1
 
