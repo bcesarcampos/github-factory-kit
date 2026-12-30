@@ -17,6 +17,9 @@ bash "${ROOT}/scripts/install.sh" "${target}" >/dev/null
 [[ -f "${target}/.factory/verify.sh" ]] || fail "verify.sh missing after install"
 [[ -f "${target}/.github/workflows/factory.yml" ]] || fail "factory.yml missing after install"
 [[ -x "${target}/.factory/scripts/secret-scan-diff.sh" ]] || fail "kit scripts should be executable"
+[[ -x "${target}/.factory/scripts/agents/cursor.sh" ]] || fail "cursor adapter should be executable"
+[[ -x "${target}/.factory/scripts/agents/claude.sh" ]] || fail "claude adapter should be executable"
+[[ -x "${target}/.factory/scripts/agents/codex.sh" ]] || fail "codex adapter should be executable"
 
 printf 'CUSTOM=1\n' > "${target}/.factory/factory.config"
 if bash "${ROOT}/scripts/install.sh" "${target}" >/dev/null 2>&1; then

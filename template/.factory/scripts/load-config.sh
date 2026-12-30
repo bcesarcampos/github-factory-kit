@@ -29,8 +29,13 @@ if [[ "${1:-}" == "--github-output" ]]; then
     echo "base_branch=${BASE_BRANCH}"
     echo "branch_prefix=${BRANCH_PREFIX}"
     echo "trigger_label=${TRIGGER_LABEL}"
+    echo "agent_provider=${AGENT_PROVIDER}"
     echo "factory_model=${FACTORY_MODEL}"
     echo "cursor_cli_version=${CURSOR_CLI_VERSION}"
+    echo "claude_model=${CLAUDE_MODEL}"
+    echo "claude_cli_version=${CLAUDE_CLI_VERSION}"
+    echo "codex_model=${CODEX_MODEL}"
+    echo "codex_cli_version=${CODEX_CLI_VERSION}"
     echo "max_agent_rounds=${MAX_AGENT_ROUNDS}"
     echo "verify_script=${VERIFY_SCRIPT}"
   } >> "${GITHUB_OUTPUT}"
@@ -38,6 +43,7 @@ if [[ "${1:-}" == "--github-output" ]]; then
 fi
 
 echo "Loaded Factory config."
+echo "provider=${AGENT_PROVIDER}"
 echo "model=${FACTORY_MODEL}"
 echo "cli_version=${CURSOR_CLI_VERSION}"
 echo "base_branch=${BASE_BRANCH}"

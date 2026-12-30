@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.2.0
+
+- Add `AGENT_PROVIDER` (`cursor`, `claude`, or `codex`). The default is
+  `cursor`. A config that lacks the key still runs the Cursor CLI, so a
+  0.1.2 install can upgrade with no config change.
+- Allow one human-applied issue label, `agent:cursor`, `agent:claude`, or
+  `agent:codex`, to override the repository default for that run. Unknown
+  providers and multiple `agent:` labels fail in authorize and dry-run.
+- Move the Cursor CLI invocation into `.factory/scripts/agents/cursor.sh`
+  and add Claude Code and Codex adapters with a shared contract. Each run
+  writes a normalized usage JSON file that the pull request proof renders
+  with provider, model, and CLI version.
+- Pin Claude Code `2.1.352` and Codex `0.180.0` to verified SHA-256 hashes.
+  Install only the selected provider CLI. Pass only that provider's secret
+  to the agent step. Map `OPENAI_API_KEY` to `CODEX_API_KEY` only on the
+  Codex agent step.
+- Keep secret scan, path guards, holdout tests, and the provider-agnostic
+  `verify_patch` / publish path unchanged in behavior.
+
 ## v0.1.2
 
 - Stop Factory verify from running `git fetch` after `actions/checkout` with

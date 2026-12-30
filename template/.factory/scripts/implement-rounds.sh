@@ -18,9 +18,23 @@ if [[ -z "${ISSUE_NUMBER}" || -z "${BASE_SHA}" || -z "${TRUSTED_DIR}" || -z "${I
   exit 1
 fi
 
-if [[ -z "${CURSOR_API_KEY:-}" ]]; then
-  echo "CURSOR_API_KEY is not set." >&2
+PROVIDER="${FACTORY_AGENT_PROVIDER:-}"
+if [[ -z "${PROVIDER}" ]]; then
+  PROVIDER="$(factory_resolve_provider)"
+fi
+if ! factory_is_known_provider "${PROVIDER}"; then
+  echo "Unknown agent provider '${PROVIDER}'. Use cursor, claude, or codex." >&2
   exit 1
+fi
+export FACTORY_AGENT_PROVIDER="${PROVIDER}"
+
+if [[ "${PROVIDER}" == "codex" ]]; then
+  if [[ -z "${CODEX_API_KEY:-}" ]]; then
+    echo "CODEX_API_KEY is not set." >&2
+    exit 1
+  fi
+else
+  factory_require_provider_secret "${PROVIDER}"
 fi
 
 export PATH="${HOME}/.local/bin:${PATH}"
@@ -38,7 +52,9 @@ while [[ "${round}" -le "${MAX_AGENT_ROUNDS}" ]]; do
     mode="retry"
   fi
 
-  bash "${TRUSTED_DIR}/write-agent-config.sh"
+  if [[ "${PROVIDER}" == "cursor" ]]; then
+    bash "${TRUSTED_DIR}/write-agent-config.sh"
+  fi
   bash "${TRUSTED_DIR}/write-prompt.sh" \
     "${ISSUE_NUMBER}" "${round}" "${ISSUE_FILE}" "${prompt_file}" "${prev_log}"
   bash "${TRUSTED_DIR}/run-agent.sh" "${mode}" "${prompt_file}" "${result_file}"
@@ -89,8 +105,13 @@ shopt -s nullglob
 round_files=("${WORKDIR}"/agent-round-*.json)
 jq -s '{
   rounds: .,
+  provider: (.[-1].provider // "cursor"),
+  model: (.[-1].model // null),
+  cli_version: (.[-1].cli_version // null),
   duration_ms: (map(.duration_ms // 0) | add),
   session_id: (.[-1].session_id // null),
+  input_tokens: (map(.input_tokens // 0) | add),
+  output_tokens: (map(.output_tokens // 0) | add),
   usage: (map(.usage // empty)),
   summaries: (map(.result // ""))
 }' "${round_files[@]}" > "${WORKDIR}/agent-meta.json"

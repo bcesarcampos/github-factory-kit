@@ -118,6 +118,28 @@ trusted="${target}/trusted-scripts"
   bash .factory/scripts/copy-trusted-scripts.sh "${trusted}" "${base_sha}"
   bash "${trusted}/assert-commit-paths.sh" "${base_sha}" HEAD
   bash "${trusted}/assert-final-newline.sh" "${base_sha}" HEAD
+  [[ -x "${trusted}/agents/cursor.sh" ]] || fail "trusted scripts must include provider adapters"
 ) || fail "Factory PR guard scripts must run against the base SHA without git fetch"
 
-pass "workflow runners, Factory verify gating, and credential-safe git usage match the kit contract"
+# Agent secrets must stay off the job environment and be limited to the
+# selected provider step. Codex maps OPENAI_API_KEY only on the agent step.
+if grep -Eq '^[[:space:]]{4}env:' "${factory_yml}"; then
+  fail "Factory jobs must not set job-level env that could leak provider secrets"
+fi
+grep -q "CURSOR_API_KEY: \${{ secrets.CURSOR_API_KEY }}" "${factory_yml}" \
+  || fail "Cursor steps must read CURSOR_API_KEY from secrets"
+grep -q "ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}" "${factory_yml}" \
+  || fail "Claude steps must read ANTHROPIC_API_KEY from secrets"
+grep -q "OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}" "${factory_yml}" \
+  || fail "Codex agent steps must read OPENAI_API_KEY from secrets"
+if grep -q "CODEX_API_KEY: \${{ secrets\." "${factory_yml}"; then
+  fail "CODEX_API_KEY must not be a GitHub secret mapping"
+fi
+# shellcheck disable=SC2016
+grep -qF 'export CODEX_API_KEY="${OPENAI_API_KEY}"' "${factory_yml}" \
+  || fail "Codex agent steps must export CODEX_API_KEY from OPENAI_API_KEY"
+if grep -n "OPENAI_API_KEY:" "${factory_yml}" | grep -v 'secrets.OPENAI_API_KEY'; then
+  fail "OPENAI_API_KEY must only be assigned from secrets.OPENAI_API_KEY"
+fi
+
+pass "workflow runners, Factory verify gating, credential-safe git usage, and provider secret isolation match the kit contract"
