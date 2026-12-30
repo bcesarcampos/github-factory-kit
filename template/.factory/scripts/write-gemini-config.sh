@@ -24,18 +24,36 @@ esac
 
 mkdir -p "${SETTINGS_DIR}"
 
-deny_json='
-      "command(git)",
-      "command(gh)",
-      "command(sudo)",
-      "command(curl)",
-      "command(wget)",
-      "command(ssh)",
-      "write_file(.github)",
-      "write_file(.factory)",
-      "read_file(.factory/holdout)",
-      "write_file(.env)",
-      "read_file(.env)"'
+# Deny common exploratory commands so headless mode returns a permission
+# error and the run continues. Do not deny bash: that would also block
+# `bash <VERIFY_SCRIPT>`. Skip a deny rule when it is the verify command
+# itself or the first token of a custom VERIFY_SCRIPT.
+deny_commands=(
+  git gh sudo curl wget ssh
+  ls cat head tail find grep rg sed awk tree pwd cd echo
+  mkdir touch cp mv rm
+  node npm npx pnpm yarn python python3 make sh
+)
+
+verify_base="${VERIFY_CMD%% *}"
+verify_base="${verify_base##*/}"
+
+deny_json=""
+for cmd in "${deny_commands[@]}"; do
+  if [[ "${cmd}" == "${VERIFY_CMD}" || "${cmd}" == "${verify_base}" ]]; then
+    continue
+  fi
+  if [[ -n "${deny_json}" ]]; then
+    deny_json="${deny_json},"$'\n'
+  fi
+  deny_json="${deny_json}      \"command(${cmd})\""
+done
+deny_json="${deny_json},
+      \"write_file(.github)\",
+      \"write_file(.factory)\",
+      \"read_file(.factory/holdout)\",
+      \"write_file(.env)\",
+      \"read_file(.env)\""
 
 allow_json='
       "read_file(*)"'

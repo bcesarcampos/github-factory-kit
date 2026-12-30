@@ -243,7 +243,7 @@ rm -f "${dump_dir}/gemini-fake-nonsuccess"
 touch "${dump_dir}/gemini-fake-denied-command"
 gemini_cmd_out="$(bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/gemini-denied-command.json" 2>&1)" \
   || fail "Gemini adapter must keep a finished patch when only an exploratory command was denied"
-printf '%s\n' "${gemini_cmd_out}" | grep -q 'denied a command\|denied command' \
+printf '%s\n' "${gemini_cmd_out}" | grep -q 'denied a command\|denied command\|stopped after a command' \
   || fail "Gemini adapter must log a denied exploratory command"
 rm -f "${dump_dir}/gemini-fake-denied-command"
 

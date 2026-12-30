@@ -114,7 +114,7 @@ handle_gemini_denials() {
   denied_command_actions="$(jq -r '[.[] | select(.action == "command")] | length' <<<"${denied_json}")"
 
   if [[ "${denied_command_actions}" -gt 0 ]]; then
-    echo "Antigravity CLI denied a command that is not on the allow list. Continuing so verification can judge the patch." >&2
+    echo "Antigravity CLI stopped after a command that is not on the allow or deny list. Keeping any edits already made so verification can judge the patch." >&2
     jq -c '.' <<<"${denied_json}" >&2
   fi
 
@@ -220,10 +220,11 @@ if [[ "${STATUS}" != "SUCCESS" ]]; then
   exit 1
 fi
 
-# Headless mode can soft-deny a command and still exit 0. Log denied commands
-# and keep the round. Fail only when an allowed workspace write was denied or
-# every attempted edit was blocked. Verification and patch guards still decide
-# whether the resulting tree is acceptable.
+# A command on the deny list returns a permission error and the run continues.
+# A command on neither list is soft-denied and agy stops at that point, still
+# exiting 0. Keep any edits already made. Fail only when an allowed workspace
+# write was denied or every attempted edit was blocked. Verification and patch
+# guards still decide whether the resulting tree is acceptable.
 if ! handle_gemini_denials; then
   print_gemini_error
   exit 1

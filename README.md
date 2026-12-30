@@ -77,7 +77,8 @@ Repo-owned files in a target repository are `.factory/factory.config`,
 - Some GitHub plans do not offer native protection for the default branch. The
   kit still refuses to push there, and merge remains a human action.
 - npm and general network access from inside the agent are unconfirmed. `curl`
-  and `wget` are denied; package managers are not.
+  and `wget` are denied. Gemini runs also deny common package-manager
+  commands such as `npm` and `npx`.
 - The Cursor CLI sandbox is disabled because it is unavailable on hosted Linux
   runners and untested on macOS.
 - Claude Code, Codex, and Antigravity CLI sandbox and permission flags have

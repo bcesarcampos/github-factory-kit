@@ -4,9 +4,14 @@
 
 - Scan both legacy `AIza` Google API keys and current AI Studio
   authorization keys that start with `AQ.`.
-- Keep a Gemini round when Antigravity soft-denies an exploratory command.
-  Fail clearly when a file write inside the allowed workspace is denied, or
-  when every attempted edit was blocked.
+- Deny common Gemini shell commands such as `ls` and `npm` so a denied
+  exploratory command returns a permission error and the run continues.
+  A command on neither list still stops `agy` at that point; the adapter
+  keeps any edits already made. Fail clearly when a file write inside the
+  allowed workspace is denied, or when every attempted edit was blocked.
+- Tell the Gemini agent that the only allowed shell command is
+  `bash <VERIFY_SCRIPT>` and that listing, search, read, and edit should
+  use the built-in file tools.
 - Show `thinking_tokens` in the pull request proof only when the provider
   reported that field.
 

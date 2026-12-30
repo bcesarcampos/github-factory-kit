@@ -55,6 +55,7 @@ start_mock() {
   local log_dir="$2"
   mkdir -p "${log_dir}"
   MOCK_LOG_DIR="${log_dir}" MOCK_SCENARIO="${scenario}" MOCK_WORKSPACE="${target}" MOCK_PORT="${port}" \
+    MOCK_VERIFY_CMD="${MOCK_VERIFY_CMD:-bash .factory/verify.sh}" \
     python3 "${ROOT}/tests/gemini_mock_server.py" > "${log_dir}/server.out" 2>&1 &
   mock_pid=$!
   sleep 0.2
@@ -113,11 +114,31 @@ run_cli allowed-verify
 grep -q 'verify-ok' "${dump_dir}/allowed-verify/logs/post-2.json" \
   || fail "allowed verify command must run .factory/verify.sh"
 
+jq -e '.permissions.deny | index("command(ls)") != null and index("command(npm)") != null and index("command(bash)") == null' \
+  "${settings_file}" >/dev/null \
+  || fail "Gemini settings must deny ls and npm without denying bash"
+
 run_cli denied-ls
-jq -e '.denied_actions[0].action == "command"' "${dump_dir}/denied-ls/stdout.json" >/dev/null \
-  || fail "denied ls must record denied_actions command"
-grep -q 'auto-denied' "${dump_dir}/denied-ls/stderr.txt" \
-  || fail "denied ls must print the headless auto-denied message"
+grep -q 'Permission denied for command(ls)' "${dump_dir}/denied-ls/logs/post-2.json" \
+  || fail "deny rule command(ls) must return a permission error and continue"
+[[ ! -s "${dump_dir}/denied-ls/stderr.txt" ]] \
+  || fail "denied ls must continue without the headless auto-denied stderr"
+
+run_cli ls-then-edit
+[[ -f "${target}/allowed.txt" ]] || fail "ls-then-edit must finish with the allowed edit present"
+grep -q 'Permission denied for command(ls)' "${dump_dir}/ls-then-edit/logs/post-2.json" \
+  || fail "ls-then-edit must deny ls before the edit"
+
+run_cli npm-then-edit
+[[ -f "${target}/allowed.txt" ]] || fail "npm-then-edit must finish with the allowed edit present"
+grep -q 'Permission denied for command(npm test)' "${dump_dir}/npm-then-edit/logs/post-2.json" \
+  || fail "npm-then-edit must deny npm test before the edit"
+
+run_cli unlisted-id
+jq -e '.denied_actions[0].action == "command"' "${dump_dir}/unlisted-id/stdout.json" >/dev/null \
+  || fail "an unlisted command must still record denied_actions command"
+grep -q 'auto-denied' "${dump_dir}/unlisted-id/stderr.txt" \
+  || fail "an unlisted command must still stop the headless run"
 
 run_cli denied-git
 grep -q 'Permission denied for command(git status)' "${dump_dir}/denied-git/logs/post-2.json" \
@@ -142,8 +163,37 @@ grep -q 'Permission denied for write_file(.*/.env)' "${dump_dir}/denied-env/logs
 
 run_cli edit-then-ls
 [[ -f "${target}/allowed.txt" ]] || fail "edit-then-ls must keep the allowed edit"
-jq -e '.denied_actions[0].action == "command"' "${dump_dir}/edit-then-ls/stdout.json" >/dev/null \
-  || fail "edit-then-ls must record the denied ls command"
+grep -q 'Permission denied for command(ls)' "${dump_dir}/edit-then-ls/logs/post-3.json" \
+  || fail "edit-then-ls must deny ls after the edit and continue"
+
+# A custom VERIFY_SCRIPT must still be allowed, and command(sh) must not
+# block `bash <VERIFY_SCRIPT>`.
+mkdir -p "${target}/scripts"
+printf '#!/usr/bin/env bash\necho custom-ok\n' > "${target}/scripts/custom-verify.sh"
+chmod +x "${target}/scripts/custom-verify.sh"
+python3 - <<'PY' "${target}/.factory/factory.config"
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+text = p.read_text()
+text = "\n".join(
+    "VERIFY_SCRIPT=scripts/custom-verify.sh" if line.startswith("VERIFY_SCRIPT=") else line
+    for line in text.splitlines()
+) + "\n"
+p.write_text(text)
+PY
+(
+  cd "${target}"
+  env \
+    HOME="${home_dir}" \
+    PATH="${home_dir}/.local/bin:/usr/bin:/bin" \
+    GITHUB_WORKSPACE="${target}" \
+    GEMINI_CONFIG_DIR="${home_dir}/.gemini/antigravity-cli" \
+    bash .factory/scripts/write-gemini-config.sh implement
+)
+MOCK_VERIFY_CMD="bash scripts/custom-verify.sh" run_cli custom-verify
+grep -q 'custom-ok' "${dump_dir}/custom-verify/logs/post-2.json" \
+  || fail "custom VERIFY_SCRIPT must still run under the new deny rules"
 
 run_adapter() {
   local tmpdir="$1"

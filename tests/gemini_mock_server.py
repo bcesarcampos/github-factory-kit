@@ -100,6 +100,12 @@ def scenario_call() -> tuple[str, dict] | None:
         return "run_command", run_args("bash .factory/verify.sh")
     if SCENARIO == "denied-ls":
         return "run_command", run_args("ls")
+    if SCENARIO == "denied-npm":
+        return "run_command", run_args("npm test")
+    if SCENARIO == "unlisted-id":
+        return "run_command", run_args("id")
+    if SCENARIO == "custom-verify":
+        return "run_command", run_args(os.environ.get("MOCK_VERIFY_CMD", "bash scripts/custom-verify.sh"))
     if SCENARIO == "denied-git":
         return "run_command", run_args("git status")
     if SCENARIO == "denied-github":
@@ -202,6 +208,17 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif function_responses == 1:
                 payload = function_call_response("run_command", run_args("ls"))
+            else:
+                payload = text_response("done")
+        elif SCENARIO in {"ls-then-edit", "npm-then-edit"}:
+            command = "ls" if SCENARIO == "ls-then-edit" else "npm test"
+            if function_responses == 0:
+                payload = function_call_response("run_command", run_args(command))
+            elif function_responses == 1:
+                payload = function_call_response(
+                    "write_file",
+                    write_args(f"{WORKSPACE.rstrip('/')}/allowed.txt", "allowed edit\n"),
+                )
             else:
                 payload = text_response("done")
         elif function_responses:
