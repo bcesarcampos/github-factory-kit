@@ -1,8 +1,8 @@
 # github-factory-kit manifest. sha256  path
 # Kit-owned files only. Repo-owned files are omitted.
-71015c979ccb0fc8a0be7ca0ae83046ab045cdc2c8faa09fb2f0f7e440f9b4a6  .factory/VERSION
-61af638370f9b4a8647427e058eb85bbe24d2f41492d868e3a08bbf5c9a0a2e8  .factory/scripts/agents/claude.sh
-ceaac5b13d6ab7cdf8ed48c460d5ecced2f15c0a12c82f522f4cceec1cd8a574  .factory/scripts/agents/codex.sh
+998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103  .factory/VERSION
+7aac2956b24541ee6fe39120fc519d9321feb419241aa46f7c97e538432e8211  .factory/scripts/agents/claude.sh
+1d91b4af86f020d0373c38fe7ef924f21169626c19cc63a4f0d46b376281e0c1  .factory/scripts/agents/codex.sh
 ad06ed43b3036eb547b2d8ac69ac7a38c355a76b32f8f97ff75c718e8f4d0985  .factory/scripts/agents/cursor.sh
 59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
 060111deaf4e7087496faf83158da40c9173fdcc7ba39509ae55305063d57f11  .factory/scripts/assert-final-newline.sh
@@ -11,7 +11,7 @@ ad06ed43b3036eb547b2d8ac69ac7a38c355a76b32f8f97ff75c718e8f4d0985  .factory/scrip
 689e9509f9bfc78a12d777817b74db965c30e0fd9743c62088120a8bc95b2fd6  .factory/scripts/assert-safe-branch.sh
 75fa2e2531f132f44a313a6ac2d53f6b920e7d997fe139c603dafa00d290a68a  .factory/scripts/authorize.sh
 d6b7572b139e0bec36985729ec136536c38b3d65543eec1fa79e5bd1cdf9ad9c  .factory/scripts/copy-trusted-scripts.sh
-91b2c610f7c23c2c6507813ef6833083118fbdda379e8439c8ca64fe39f191eb  .factory/scripts/implement-rounds.sh
+933ba392fcbd50518b85965b788f52768fd6f7241eede584486fb49d7ca7ae28  .factory/scripts/implement-rounds.sh
 9792049dae4707fa8735451479c14bb07f101ad588720a7846c0bae4ec65b92f  .factory/scripts/install-agent-cli.sh
 7b9f6bbc7a95d1cd951d228a4b62a17f79030944d0374a7fd47ba9b7375e6419  .factory/scripts/install-claude-cli.sh
 ac2d56d401a9c2047a761f9dc41e99ba7d21b613ca027c00e5b0987672aaeec1  .factory/scripts/install-codex-cli.sh

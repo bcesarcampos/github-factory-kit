@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.2
+
+- Pass the Claude prompt after `--` so `--allowedTools` does not swallow it.
+- Build Factory round metadata from `agent-round-1.json` through the passing
+  round instead of globbing `agent-round-*.json`. Codex now writes its slurped
+  event file as `agent-round-N.json.raw.events`, which that glob no longer
+  matches.
+- Print Claude and Codex error fields when the CLI exits non-zero. Codex
+  ignores a transient `error` event if the turn later completes.
+
 ## v0.2.1
 
 - Keep the authorize job `agent_provider` output as the resolved provider.

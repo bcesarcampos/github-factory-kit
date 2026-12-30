@@ -66,6 +66,14 @@ START_MS="$(factory_now_ms)"
 # --ask-for-approval is a global Codex flag on 0.180.0; `codex exec -a` is rejected.
 # Do not pass --trust: project .codex config stays unloaded unless the project is trusted.
 # Prompt is read from stdin so large issue text is not limited by argv length.
+print_codex_error() {
+  echo "Codex CLI reported an error result." >&2
+  if [[ -s "${RAW_FILE}" ]]; then
+    jq -c 'select(.type == "turn.failed" or .type == "error")' "${RAW_FILE}" >&2 || true
+  fi
+}
+
+set +e
 run_agent codex --ask-for-approval never exec \
   --sandbox "${SANDBOX}" \
   --json \
@@ -74,18 +82,30 @@ run_agent codex --ask-for-approval never exec \
   --model "${CODEX_MODEL}" \
   --output-last-message "${LAST_MESSAGE_FILE}" \
   - < "${PROMPT_FILE}" > "${RAW_FILE}"
+cli_status=$?
+set -e
 
 END_MS="$(factory_now_ms)"
 DURATION_MS=$((END_MS - START_MS))
+
+if [[ "${cli_status}" -ne 0 ]]; then
+  print_codex_error
+  exit "${cli_status}"
+fi
 
 if [[ ! -s "${RAW_FILE}" ]] || ! jq -s -e 'length > 0' "${RAW_FILE}" >/dev/null; then
   echo "Codex CLI did not return JSON events." >&2
   exit 1
 fi
 
-if jq -s -e 'map(select(.type == "turn.failed" or .type == "error")) | length > 0' "${RAW_FILE}" >/dev/null; then
-  echo "Codex CLI reported an error result." >&2
-  jq -c 'select(.type == "turn.failed" or .type == "error")' "${RAW_FILE}" >&2
+if jq -s -e 'map(select(.type == "turn.failed")) | length > 0' "${RAW_FILE}" >/dev/null; then
+  print_codex_error
+  exit 1
+fi
+
+if ! jq -s -e 'map(select(.type == "turn.completed")) | length > 0' "${RAW_FILE}" >/dev/null; then
+  echo "Codex CLI did not complete a turn." >&2
+  print_codex_error
   exit 1
 fi
 
@@ -102,7 +122,7 @@ if [[ -z "${RESULT_TEXT}" ]]; then
   RESULT_TEXT="$(jq -r 'select(.type == "item.completed" and .item.type == "agent_message") | .item.text' "${RAW_FILE}" | awk 'NF {line=$0} END {print line}')"
 fi
 
-RAW_JSON_FILE="${RAW_FILE}.json"
+RAW_JSON_FILE="${OUTPUT_FILE}.raw.events"
 jq -s '.' "${RAW_FILE}" > "${RAW_JSON_FILE}"
 
 jq -n -c \
