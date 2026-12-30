@@ -4,7 +4,7 @@
 b4c3143401864aaf651b5a8d62356c1902f2dde9a9154995dc4bf7a01b6e7313  .factory/scripts/agents/claude.sh
 42066a3a541d35716bf7482196e960f97f63d2cfbc974858771596fab3b8aefc  .factory/scripts/agents/codex.sh
 5f5c76d2b8fff1e9a65c18e8ddc938e33b06fa4433c862d79783543ddb92855c  .factory/scripts/agents/cursor.sh
-1f15c401ed3c502a6a97bbbae87217c4010ff803efaccde7db01d87e63c0dae3  .factory/scripts/agents/gemini.sh
+5b97892e67ce62a2a7512f3635450b72931dadecba9d212d0df0471cb031efde  .factory/scripts/agents/gemini.sh
 59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
 060111deaf4e7087496faf83158da40c9173fdcc7ba39509ae55305063d57f11  .factory/scripts/assert-final-newline.sh
 4e5aee16987f38b1a07aaa767f583172e69b5c9d39ec27ed3e531e80bf0bd19f  .factory/scripts/assert-patch-paths.sh

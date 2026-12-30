@@ -73,28 +73,37 @@ analyze_gemini_transcript() {
       ($p | test("(^|/)\\.env\\."));
     def in_workspace($p):
       ($p == $ws) or ($p | startswith($ws + "/"));
+    def denial_text($step):
+      (($step.error // "") + "\n" + ($step.content // ""));
+    def is_permission_denial($step):
+      ($step.status == "CANCELED")
+      or (denial_text($step) | test("Permission denied for"))
+      or (denial_text($step) | test("auto-denied"))
+      or (denial_text($step) | test("headless mode cannot prompt"));
     . as $steps
     | reduce range(0; length) as $i (
-        {writes_attempted:0, writes_succeeded:0, denied_allowed_writes:[], denied_protected_writes:[], denied_commands:[]};
+        {writes_attempted:0, writes_succeeded:0, writes_denied:0, denied_allowed_writes:[], denied_protected_writes:[], denied_commands:[]};
         ($steps[$i]) as $step
         | if ($step.tool_calls | type) == "array" then
-            reduce $step.tool_calls[] as $call (.;
-              ($steps[$i+1] // {}) as $next
+            reduce range(0; $step.tool_calls | length) as $j (.;
+              ($step.tool_calls[$j]) as $call
+              | ($steps[$i+1+$j] // {}) as $next
               | ($call.name) as $name
               | (($call.args.Path // $call.args.path // "") | unquote) as $path
               | if is_write($name) then
                   .writes_attempted += 1
                   | if ($next.status == "DONE") then
                       .writes_succeeded += 1
-                    elif ($next.status == "ERROR" or $next.status == "CANCELED") then
-                      if (protected($path) | not) and in_workspace($path) then
-                        .denied_allowed_writes += [$path]
-                      else
-                        .denied_protected_writes += [$path]
-                      end
+                    elif is_permission_denial($next) then
+                      .writes_denied += 1
+                      | if (protected($path) | not) and in_workspace($path) then
+                          .denied_allowed_writes += [$path]
+                        else
+                          .denied_protected_writes += [$path]
+                        end
                     else .
                     end
-                elif is_cmd($name) and ($next.status == "ERROR" or $next.status == "CANCELED") then
+                elif is_cmd($name) and is_permission_denial($next) then
                   .denied_commands += [(($call.args.CommandLine // $call.args.command // $name) | unquote)]
                 else .
                 end
@@ -132,7 +141,7 @@ handle_gemini_denials() {
       jq -c '.denied_allowed_writes' <<<"${analysis}" >&2
       return 1
     fi
-    if [[ "$(jq -r '.writes_attempted' <<<"${analysis}")" -gt 0 && "$(jq -r '.writes_succeeded' <<<"${analysis}")" -eq 0 ]]; then
+    if [[ "$(jq -r '.writes_attempted' <<<"${analysis}")" -gt 0 && "$(jq -r '.writes_succeeded' <<<"${analysis}")" -eq 0 && "$(jq -r '.writes_denied' <<<"${analysis}")" -eq "$(jq -r '.writes_attempted' <<<"${analysis}")" ]]; then
       echo "Antigravity CLI blocked every file edit." >&2
       return 1
     fi

@@ -57,12 +57,19 @@ def text_response(text: str) -> dict:
 
 
 def function_call_response(name: str, args: dict) -> dict:
+    return function_calls_response([(name, args)])
+
+
+def function_calls_response(calls: list[tuple[str, dict]]) -> dict:
     return {
         "candidates": [
             {
                 "content": {
                     "role": "model",
-                    "parts": [{"functionCall": {"name": name, "args": args}}],
+                    "parts": [
+                        {"functionCall": {"name": name, "args": args}}
+                        for name, args in calls
+                    ],
                 },
                 "finishReason": "STOP",
             }
@@ -116,6 +123,12 @@ def scenario_call() -> tuple[str, dict] | None:
         return "write_file", write_args(f"{ws}/.env", "SECRET=1\n")
     if SCENARIO == "edit-then-ls":
         return "write_file", write_args(f"{ws}/allowed.txt", "allowed edit\n")
+    if SCENARIO == "failed-edit-then-write":
+        return "edit_file", {
+            "Path": f"{ws}/README.md",
+            "Target": "this text is not in the file",
+            "Replacement": "nope",
+        }
     return None
 
 
@@ -208,6 +221,43 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif function_responses == 1:
                 payload = function_call_response("run_command", run_args("ls"))
+            else:
+                payload = text_response("done")
+        elif SCENARIO == "failed-edit-then-write":
+            if function_responses == 0:
+                payload = function_call_response(
+                    "edit_file",
+                    {
+                        "Path": f"{WORKSPACE.rstrip('/')}/README.md",
+                        "Target": "this text is not in the file",
+                        "Replacement": "nope",
+                    },
+                )
+            elif function_responses == 1:
+                payload = function_call_response(
+                    "write_file",
+                    write_args(f"{WORKSPACE.rstrip('/')}/allowed.txt", "allowed edit\n"),
+                )
+            else:
+                payload = text_response("done")
+        elif SCENARIO == "two-writes":
+            if function_responses == 0:
+                payload = function_calls_response(
+                    [
+                        (
+                            "write_file",
+                            write_args(
+                                f"{WORKSPACE.rstrip('/')}/allowed.txt", "allowed edit\n"
+                            ),
+                        ),
+                        (
+                            "write_file",
+                            write_args(
+                                f"{WORKSPACE.rstrip('/')}/.github/hack.yml", "hacked\n"
+                            ),
+                        ),
+                    ]
+                )
             else:
                 payload = text_response("done")
         elif SCENARIO in {"ls-then-edit", "npm-then-edit"}:

@@ -29,8 +29,9 @@ v0.3.0 scanned only legacy `AIza` Google API keys, failed a Gemini round for
 any denied tool action, and printed `thinking_tokens: 0` for providers that
 never reported that field. v0.3.1 also scans current `AQ.` authorization
 keys, denies common exploratory commands so those runs can continue, keeps
-edits already made if `agy` stops on an unlisted command, and shows thinking
-tokens only when the provider reported them.
+edits already made if `agy` stops on an unlisted command, ignores ordinary
+tool errors such as a missed `edit_file` target, and shows thinking tokens
+only when the provider reported them.
 
 ## 0.2.3 to 0.3.0
 

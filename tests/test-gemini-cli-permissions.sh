@@ -166,6 +166,29 @@ run_cli edit-then-ls
 grep -q 'Permission denied for command(ls)' "${dump_dir}/edit-then-ls/logs/post-3.json" \
   || fail "edit-then-ls must deny ls after the edit and continue"
 
+run_cli failed-edit-then-write
+[[ -f "${target}/allowed.txt" ]] || fail "failed-edit-then-write must keep the later allowed edit"
+cid_failed_edit="$(jq -r '.conversation_id' "${dump_dir}/failed-edit-then-write/stdout.json")"
+grep -q 'target content not found' \
+  "${home_dir}/.gemini/antigravity-cli/brain/${cid_failed_edit}/.system_generated/logs/transcript_full.jsonl" \
+  || fail "failed-edit-then-write must record the ordinary edit_file error"
+
+run_cli two-writes
+[[ -f "${target}/allowed.txt" ]] || fail "two-writes must keep the allowed edit"
+[[ ! -f "${target}/.github/hack.yml" ]] || fail "two-writes must still deny the .github write"
+cid_two="$(jq -r '.conversation_id' "${dump_dir}/two-writes/stdout.json")"
+python3 - <<PY "${home_dir}/.gemini/antigravity-cli/brain/${cid_two}/.system_generated/logs/transcript_full.jsonl"
+import json, sys
+steps = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+planner = next(step for step in steps if len(step.get("tool_calls") or []) == 2)
+idx = steps.index(planner)
+first, second = steps[idx + 1], steps[idx + 2]
+if first.get("status") != "DONE":
+    raise SystemExit("first result after a two-call turn must be the allowed write")
+if "Permission denied for write_file" not in (second.get("error") or ""):
+    raise SystemExit("second result after a two-call turn must be the denied .github write")
+PY
+
 # A custom VERIFY_SCRIPT must still be allowed, and command(sh) must not
 # block `bash <VERIFY_SCRIPT>`.
 mkdir -p "${target}/scripts"
@@ -268,5 +291,13 @@ if run_adapter "${dump_dir}" "${dump_dir}/adapter-denied-github.json"; then
 fi
 [[ -d "${home_dir}/.gemini/antigravity-cli/brain/${cid_github}" ]] \
   || fail "real CLI must leave a conversation transcript for the denied .github write"
+
+stub_cli "${dump_dir}/failed-edit-then-write/stdout.json" "${dump_dir}/failed-edit-then-write/stderr.txt"
+run_adapter "${dump_dir}" "${dump_dir}/adapter-failed-edit.json" \
+  || fail "adapter must accept a recovered ordinary edit_file error followed by a good write"
+
+stub_cli "${dump_dir}/two-writes/stdout.json" "${dump_dir}/two-writes/stderr.txt"
+run_adapter "${dump_dir}" "${dump_dir}/adapter-two-writes.json" \
+  || fail "adapter must accept a two-call turn that kept the allowed write and denied .github"
 
 pass "pinned Antigravity CLI permission behaviour matches the adapter denial rules"

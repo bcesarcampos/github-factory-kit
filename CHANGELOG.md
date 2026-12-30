@@ -8,7 +8,9 @@
   exploratory command returns a permission error and the run continues.
   A command on neither list still stops `agy` at that point; the adapter
   keeps any edits already made. Fail clearly when a file write inside the
-  allowed workspace is denied, or when every attempted edit was blocked.
+  allowed workspace is denied, or when every attempted edit was blocked by
+  a permission denial. Ordinary tool errors such as a missed `edit_file`
+  target do not fail the round.
 - Tell the Gemini agent that the only allowed shell command is
   `bash <VERIFY_SCRIPT>` and that listing, search, read, and edit should
   use the built-in file tools.
