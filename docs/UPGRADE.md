@@ -20,6 +20,22 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.2.2 to 0.2.3
+
+`upgrade.sh` updates the provider adapters, CLI installers, Factory workflow,
+`VERSION`, and `MANIFEST`. Repo-owned files stay unchanged.
+
+v0.2.2 verified the Cursor CLI checksum at install time, then launched
+whatever `agent` resolved to later in the same job. The Cursor CLI can
+auto-update in the background during an agent session and retarget
+`~/.local/bin/agent`, so a later round could run a version nobody verified.
+v0.2.3 disables that auto-update, runs the versioned install path, and fails
+before each round if the CLI version does not match the configured pin.
+Claude and Codex runs get the same fail-closed version check. Claude native
+installs can auto-update, so those runs disable updates. The Codex package
+layout used by the kit did not replace its own binary in local checks; the
+startup update check is still turned off.
+
 ## 0.2.1 to 0.2.2
 
 `upgrade.sh` updates the Claude and Codex adapters, `implement-rounds.sh`,

@@ -1,9 +1,9 @@
 # github-factory-kit manifest. sha256  path
 # Kit-owned files only. Repo-owned files are omitted.
-998f6b887ed7a6ef44e84210d0237b715bed42ea7254f48dc418afec0a484103  .factory/VERSION
-7aac2956b24541ee6fe39120fc519d9321feb419241aa46f7c97e538432e8211  .factory/scripts/agents/claude.sh
-1d91b4af86f020d0373c38fe7ef924f21169626c19cc63a4f0d46b376281e0c1  .factory/scripts/agents/codex.sh
-ad06ed43b3036eb547b2d8ac69ac7a38c355a76b32f8f97ff75c718e8f4d0985  .factory/scripts/agents/cursor.sh
+3ab94c04d24986f3af288ba1cda2c0bbddbc5a89dff097182805f54578e1ea75  .factory/VERSION
+b4c3143401864aaf651b5a8d62356c1902f2dde9a9154995dc4bf7a01b6e7313  .factory/scripts/agents/claude.sh
+42066a3a541d35716bf7482196e960f97f63d2cfbc974858771596fab3b8aefc  .factory/scripts/agents/codex.sh
+5f5c76d2b8fff1e9a65c18e8ddc938e33b06fa4433c862d79783543ddb92855c  .factory/scripts/agents/cursor.sh
 59a437de905a6eb16cdef25e187b2549e51c9388fe1e28c57e524b0f90c7410c  .factory/scripts/assert-commit-paths.sh
 060111deaf4e7087496faf83158da40c9173fdcc7ba39509ae55305063d57f11  .factory/scripts/assert-final-newline.sh
 4e5aee16987f38b1a07aaa767f583172e69b5c9d39ec27ed3e531e80bf0bd19f  .factory/scripts/assert-patch-paths.sh
@@ -13,10 +13,10 @@ ad06ed43b3036eb547b2d8ac69ac7a38c355a76b32f8f97ff75c718e8f4d0985  .factory/scrip
 d6b7572b139e0bec36985729ec136536c38b3d65543eec1fa79e5bd1cdf9ad9c  .factory/scripts/copy-trusted-scripts.sh
 933ba392fcbd50518b85965b788f52768fd6f7241eede584486fb49d7ca7ae28  .factory/scripts/implement-rounds.sh
 9792049dae4707fa8735451479c14bb07f101ad588720a7846c0bae4ec65b92f  .factory/scripts/install-agent-cli.sh
-7b9f6bbc7a95d1cd951d228a4b62a17f79030944d0374a7fd47ba9b7375e6419  .factory/scripts/install-claude-cli.sh
-ac2d56d401a9c2047a761f9dc41e99ba7d21b613ca027c00e5b0987672aaeec1  .factory/scripts/install-codex-cli.sh
-9e914868d6671876c984f35659a4c8bc9446275fd3f70bb0292e07a55d19b9d2  .factory/scripts/install-cursor-cli.sh
-cb85522135c251657b01043c25f740ab0519c778d4f607bdd2b340640b77a16e  .factory/scripts/lib.sh
+cbe1d727b3455b0149463e4a777b79a4df0a7e3e760aeedbe2a87debc647d0a3  .factory/scripts/install-claude-cli.sh
+819fb6ffa702984c51d7fc1e1c51d4fdcfa1d9b5e15c6f93a7fd12f2db171aae  .factory/scripts/install-codex-cli.sh
+bbf40a926219422fa3e812ef5181fdb0234d689ef7003976c0aaed2d4665116c  .factory/scripts/install-cursor-cli.sh
+b365d38ca548e88a4d819555f4e0063705fb34d7c7d7bb64927bae93d4472e76  .factory/scripts/lib.sh
 e2a7024079da285dc6c558b4a71e780b5a83007d633459328702da5aef6d924b  .factory/scripts/load-config.sh
 c90df6f93d25a0ca3e5e73b28077c8d7873f2c634925a87ecdfcd548d2f62030  .factory/scripts/publish-pr.sh
 f742905ea8c99ddad718ad7915595d947240657f6aa782018c0acc77e71f1f19  .factory/scripts/run-agent.sh
@@ -27,4 +27,4 @@ ab191937c5e31c1972cac071cac6edab38451bc1a72eca419f23407b40552604  .factory/scrip
 6f93fb33cacc09636695b259f61cb9372890043fb4c109525f7a2e701bc96197  .factory/scripts/write-prompt.sh
 5b033906568c164ffea6b7a90c8de2ec1ec6ff9f9b2d6fec257d92b31a283df7  .github/ISSUE_TEMPLATE/factory-task.md
 97e84a9ecfeb95aeac6d1adf653a2136bbb0736846ee0ef5d6958e957145a230  .github/workflows/factory-verify.yml
-3e50f08f661bbe5d7c40564509f3c91dd9173ac15ba67c09c0d6402e92380c28  .github/workflows/factory.yml
+d10314b0be73ac134312f03d6ac90eb3e7782b0dc0ca7e26c550bbe6c3591888  .github/workflows/factory.yml

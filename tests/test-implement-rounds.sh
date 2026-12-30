@@ -16,10 +16,12 @@ write_edit_fakes() {
   cat > "${home_dir}/.local/bin/agent" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "cursor-agent-fake 0.1.2"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "2026.12.23-045d656"
+    exit 0
+  fi
+done
 printf 'cursor edit\n' >> README.md
 cat <<'JSON'
 {"type":"result","subtype":"success","is_error":false,"duration_ms":12,"session_id":"cursor-session","result":"cursor-ok","usage":{"input_tokens":11,"output_tokens":7}}
@@ -31,10 +33,12 @@ EOF
   cat > "${home_dir}/.local/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "2.1.352 (Claude Code fake)"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "2.1.352 (Claude Code fake)"
+    exit 0
+  fi
+done
 seen_multi=0
 saw_ddash=0
 while [[ $# -gt 0 ]]; do
@@ -75,10 +79,12 @@ EOF
   cat > "${home_dir}/.local/bin/codex" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${1:-}" == "--version" ]]; then
-  echo "codex-cli 0.180.0-fake"
-  exit 0
-fi
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "codex-cli 0.180.0"
+    exit 0
+  fi
+done
 if [[ ! -t 0 ]]; then
   cat >/dev/null || true
 fi

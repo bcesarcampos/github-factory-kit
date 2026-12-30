@@ -72,4 +72,4 @@ if [[ -n "${GITHUB_PATH:-}" ]]; then
   echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 fi
 
-codex --version
+codex -c check_for_update_on_startup=false --version

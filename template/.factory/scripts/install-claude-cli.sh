@@ -62,4 +62,4 @@ if [[ -n "${GITHUB_PATH:-}" ]]; then
   echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 fi
 
-claude --version
+DISABLE_AUTOUPDATER=1 DISABLE_UPDATES=1 claude --version

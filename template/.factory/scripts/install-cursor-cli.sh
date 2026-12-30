@@ -58,4 +58,4 @@ if [[ -n "${GITHUB_PATH:-}" ]]; then
   echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 fi
 
-agent --version
+agent --disable-auto-update --version

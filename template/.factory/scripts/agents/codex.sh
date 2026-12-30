@@ -31,6 +31,7 @@ SAFE_PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 SAFE_HOME="${HOME}"
 SAFE_KEY="${CODEX_API_KEY}"
 CODEX_HOME_DIR="${CODEX_HOME:-${SAFE_HOME}/.codex-factory}"
+CODEX_BIN="$(factory_provider_cli_bin codex)"
 mkdir -p "${CODEX_HOME_DIR}"
 
 run_agent() {
@@ -47,10 +48,8 @@ run_agent() {
 
 RAW_FILE="${OUTPUT_FILE}.raw"
 LAST_MESSAGE_FILE="${OUTPUT_FILE}.last-message"
-CLI_VERSION="$(run_agent codex --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}')"
-if [[ -z "${CLI_VERSION}" ]]; then
-  CLI_VERSION="${CODEX_CLI_VERSION}"
-fi
+CLI_VERSION="$(run_agent "${CODEX_BIN}" --version 2>/dev/null | tr -d '\r' | awk 'NF {print; exit}' || true)"
+factory_assert_cli_pin codex "${CLI_VERSION}"
 
 SANDBOX="workspace-write"
 if [[ "${MODE}" == "dry-run" ]]; then
@@ -74,7 +73,7 @@ print_codex_error() {
 }
 
 set +e
-run_agent codex --ask-for-approval never exec \
+run_agent "${CODEX_BIN}" --ask-for-approval never -c check_for_update_on_startup=false exec \
   --sandbox "${SANDBOX}" \
   --json \
   --ignore-user-config \
