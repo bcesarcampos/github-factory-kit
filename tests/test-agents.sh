@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# shellcheck source=helpers.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/helpers.sh"
+
+target="$(make_temp_repo)"
+home_dir="$(mktemp -d)"
+dump_dir="$(mktemp -d)"
+cleanup() {
+  rm -rf "${target}" "${home_dir}" "${dump_dir}"
+}
+trap cleanup EXIT
+
+install_kit "${target}"
+git -C "${target}" add .
+git -C "${target}" commit -q -m "install kit"
+
+mkdir -p "${home_dir}/.local/bin" "${home_dir}/.cursor-config"
+
+cat > "${home_dir}/.local/bin/agent" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "--version" ]]; then
+  echo "cursor-agent-fake 0.1.2"
+  exit 0
+fi
+{
+  echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
+  echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
+  echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
+  echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
+} > "${TMPDIR}/agent-env.txt"
+printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
+cat <<'JSON'
+{"type":"result","subtype":"success","is_error":false,"duration_ms":12,"session_id":"cursor-session","result":"cursor-ok","usage":{"input_tokens":11,"output_tokens":7}}
+JSON
+EOF
+chmod +x "${home_dir}/.local/bin/agent"
+cp "${home_dir}/.local/bin/agent" "${home_dir}/.local/bin/cursor-agent"
+
+cat > "${home_dir}/.local/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "--version" ]]; then
+  echo "2.1.352 (Claude Code fake)"
+  exit 0
+fi
+{
+  echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
+  echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
+  echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
+  echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
+} > "${TMPDIR}/agent-env.txt"
+printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
+cat <<'JSON'
+{"type":"result","subtype":"success","is_error":false,"duration_ms":21,"session_id":"claude-session","result":"claude-ok","usage":{"input_tokens":13,"output_tokens":8}}
+JSON
+EOF
+chmod +x "${home_dir}/.local/bin/claude"
+
+cat > "${home_dir}/.local/bin/codex" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "--version" ]]; then
+  echo "codex-cli 0.180.0-fake"
+  exit 0
+fi
+{
+  echo "CURSOR_API_KEY=${CURSOR_API_KEY:+set}"
+  echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:+set}"
+  echo "OPENAI_API_KEY=${OPENAI_API_KEY:+set}"
+  echo "CODEX_API_KEY=${CODEX_API_KEY:+set}"
+  echo "GITHUB_TOKEN=${GITHUB_TOKEN:+set}"
+} > "${TMPDIR}/agent-env.txt"
+printf "%s\n" "$@" > "${TMPDIR}/agent-args.txt"
+if [[ ! -t 0 ]]; then
+  cat >/dev/null || true
+fi
+out=""
+prev=""
+for arg in "$@"; do
+  if [[ "${prev}" == "--output-last-message" || "${prev}" == "-o" ]]; then
+    out="${arg}"
+  fi
+  prev="${arg}"
+done
+if [[ -n "${out}" ]]; then
+  printf "codex-ok\n" > "${out}"
+fi
+cat <<'JSON'
+{"type":"thread.started","thread_id":"codex-session"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"codex-ok"}}
+{"type":"turn.completed","usage":{"input_tokens":17,"output_tokens":9}}
+JSON
+EOF
+chmod +x "${home_dir}/.local/bin/codex"
+
+# Provider selection: missing AGENT_PROVIDER defaults to cursor.
+python3 - <<'PY' "${target}/.factory/factory.config"
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+text = p.read_text()
+text = "\n".join(line for line in text.splitlines() if not line.startswith("AGENT_PROVIDER=")) + "\n"
+p.write_text(text)
+PY
+provider="$(
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  factory_resolve_provider
+)"
+[[ "${provider}" == "cursor" ]] || fail "missing AGENT_PROVIDER must default to cursor"
+
+# Restore a complete config for later adapter runs.
+install_kit_config() {
+  cp "${ROOT}/template/.factory/factory.config" "${target}/.factory/factory.config"
+}
+install_kit_config
+
+# Label override.
+provider="$(
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  ISSUE_LABELS=$'factory\nagent:claude'
+  export ISSUE_LABELS
+  factory_resolve_provider
+)"
+[[ "${provider}" == "claude" ]] || fail "agent:claude must override the repo default"
+
+provider="$(
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  ISSUE_LABELS=$'agent:codex'
+  export ISSUE_LABELS
+  factory_resolve_provider
+)"
+[[ "${provider}" == "codex" ]] || fail "agent:codex must override the repo default"
+
+if (
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  ISSUE_LABELS=$'agent:claude\nagent:codex'
+  export ISSUE_LABELS
+  factory_resolve_provider
+); then
+  fail "multiple agent: labels must fail"
+fi
+
+if (
+  cd "${target}"
+  # shellcheck disable=SC1091
+  source .factory/scripts/lib.sh
+  factory_load_config
+  ISSUE_LABELS=$'agent:gemini'
+  export ISSUE_LABELS
+  factory_resolve_provider
+); then
+  fail "unknown agent: labels must fail"
+fi
+
+# authorize fails fast on invalid labels without calling GitHub.
+auth_out="$(mktemp)"
+if (
+  cd "${target}"
+  GITHUB_OUTPUT="${auth_out}"
+  SENDER=owner
+  OWNER=owner
+  EVENT_NAME=workflow_dispatch
+  DISPATCH_DRY_RUN=true
+  DISPATCH_ISSUE=12
+  ISSUE_LABELS=$'agent:claude\nagent:codex'
+  export GITHUB_OUTPUT SENDER OWNER EVENT_NAME DISPATCH_DRY_RUN DISPATCH_ISSUE ISSUE_LABELS
+  bash .factory/scripts/authorize.sh
+); then
+  fail "authorize must fail on multiple agent: labels"
+fi
+rm -f "${auth_out}"
+
+# Cursor path: identical CLI flags, only CURSOR_API_KEY in the agent env.
+printf 'cursor prompt\n' > "${dump_dir}/prompt.txt"
+ORIG_HOME="${HOME}"
+ORIG_PATH="${PATH}"
+ORIG_TMPDIR="${TMPDIR:-}"
+cd "${target}"
+export HOME="${home_dir}"
+export TMPDIR="${dump_dir}"
+export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
+export CURSOR_API_KEY="cursor-test-key"
+export ANTHROPIC_API_KEY="should-not-leak"
+export OPENAI_API_KEY="should-not-leak"
+export GITHUB_TOKEN="should-not-leak"
+export CURSOR_CONFIG_DIR="${home_dir}/.cursor-config"
+export FACTORY_AGENT_PROVIDER=cursor
+bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/cursor.json"
+grep -q 'CURSOR_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must receive CURSOR_API_KEY"
+grep -q 'ANTHROPIC_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive ANTHROPIC_API_KEY"
+grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive OPENAI_API_KEY"
+grep -q 'CODEX_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive CODEX_API_KEY"
+grep -q 'GITHUB_TOKEN=$' "${dump_dir}/agent-env.txt" || fail "Cursor adapter must not receive GITHUB_TOKEN"
+grep -qx -- '-p' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep -p"
+grep -qx -- '--trust' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --trust"
+grep -qx -- '--sandbox' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --sandbox"
+grep -qx -- 'disabled' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep sandbox disabled"
+grep -qx -- '--output-format' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --output-format"
+grep -qx -- 'json' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep json output"
+grep -qx -- '--model' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --model"
+grep -qx -- 'composer-2.5' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep FACTORY_MODEL"
+grep -qx -- '--disable-project-configs' "${dump_dir}/agent-args.txt" || fail "Cursor adapter must keep --disable-project-configs"
+grep -qx -- '--force' "${dump_dir}/agent-args.txt" || fail "Cursor implement mode must keep --force"
+jq -e '.provider == "cursor" and .model == "composer-2.5" and .session_id == "cursor-session" and .input_tokens == 11 and .output_tokens == 7 and .usage.input_tokens == 11' \
+  "${dump_dir}/cursor.json" >/dev/null || fail "Cursor usage JSON must be normalized"
+
+# Claude path: only ANTHROPIC_API_KEY, normalized usage.
+unset CURSOR_API_KEY OPENAI_API_KEY GITHUB_TOKEN || true
+export ANTHROPIC_API_KEY="claude-test-key"
+export FACTORY_AGENT_PROVIDER=claude
+bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/claude.json"
+grep -q 'ANTHROPIC_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Claude adapter must receive ANTHROPIC_API_KEY"
+grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Claude adapter must not receive CURSOR_API_KEY"
+grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Claude adapter must not receive OPENAI_API_KEY"
+grep -qx -- '--bare' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass --bare"
+grep -qx -- '-p' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass -p"
+grep -qx -- '--output-format' "${dump_dir}/agent-args.txt" || fail "Claude adapter must pass --output-format"
+grep -qx -- '--max-turns' "${dump_dir}/agent-args.txt" || fail "Claude adapter must bound --max-turns"
+jq -e '.provider == "claude" and .model == "sonnet" and .session_id == "claude-session" and .input_tokens == 13 and .output_tokens == 8' \
+  "${dump_dir}/claude.json" >/dev/null || fail "Claude usage JSON must be normalized"
+
+# Codex path: only CODEX_API_KEY, normalized usage.
+unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GITHUB_TOKEN || true
+export CODEX_API_KEY="codex-test-key"
+export FACTORY_AGENT_PROVIDER=codex
+bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/codex.json"
+cd "${ROOT}"
+export HOME="${ORIG_HOME}"
+export PATH="${ORIG_PATH}"
+if [[ -n "${ORIG_TMPDIR}" ]]; then
+  export TMPDIR="${ORIG_TMPDIR}"
+else
+  unset TMPDIR || true
+fi
+grep -q 'CODEX_API_KEY=set' "${dump_dir}/agent-env.txt" || fail "Codex adapter must receive CODEX_API_KEY"
+grep -q 'OPENAI_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Codex adapter must not receive OPENAI_API_KEY"
+grep -q 'CURSOR_API_KEY=$' "${dump_dir}/agent-env.txt" || fail "Codex adapter must not receive CURSOR_API_KEY"
+grep -qx -- '--ask-for-approval' "${dump_dir}/agent-args.txt" || fail "Codex adapter must set approval never"
+grep -qx -- 'never' "${dump_dir}/agent-args.txt" || fail "Codex adapter must set approval never"
+grep -qx -- 'exec' "${dump_dir}/agent-args.txt" || fail "Codex adapter must use codex exec"
+grep -qx -- '--sandbox' "${dump_dir}/agent-args.txt" || fail "Codex adapter must pass --sandbox"
+grep -qx -- 'workspace-write' "${dump_dir}/agent-args.txt" || fail "Codex implement must use workspace-write"
+grep -qx -- '--json' "${dump_dir}/agent-args.txt" || fail "Codex adapter must pass --json"
+jq -e '.provider == "codex" and .model == "gpt-6.2-sol" and .session_id == "codex-session" and .input_tokens == 17 and .output_tokens == 9' \
+  "${dump_dir}/codex.json" >/dev/null || fail "Codex usage JSON must be normalized"
+
+pass "provider selection, secret isolation, usage normalization, and the Cursor adapter contract"

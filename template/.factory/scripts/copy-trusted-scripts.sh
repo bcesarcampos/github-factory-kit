@@ -20,6 +20,6 @@ git archive "${REF}" .factory/scripts .factory/factory.config | tar -x -C "${WOR
 mkdir -p "${DEST}"
 cp -a "${WORKDIR}/.factory/scripts/." "${DEST}/"
 cp "${WORKDIR}/.factory/factory.config" "${DEST}/factory.config"
-chmod +x "${DEST}/"*.sh
+find "${DEST}" -type f -name '*.sh' -exec chmod +x {} +
 
 echo "Copied trusted Factory scripts from ${REF} to ${DEST}."

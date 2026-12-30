@@ -1,9 +1,10 @@
 # github-factory-kit
 
 github-factory-kit turns a labeled GitHub issue into a verified pull request.
-A headless Cursor CLI agent edits files in GitHub Actions. Deterministic scripts
-then check the patch, re-run the repository's own verification on a clean base
-commit, and open a pull request for human review.
+A headless coding agent edits files in GitHub Actions. The default agent is the
+Cursor CLI. A repository can also select Claude Code or OpenAI Codex. Deterministic
+scripts then check the patch, re-run the repository's own verification on a clean
+base commit, and open a pull request for human review.
 
 The kit is copied into each target repository at a pinned version. Nothing in a
 target repository calls this repository at runtime. There are no cross-repo
@@ -27,7 +28,7 @@ Safety does not depend on hiding the guardrails. The scripts, workflows, and
 deny rules are public and auditable. A run is constrained by:
 
 - owner or configured-user authorization
-- an edit-only agent started with `env -i` and only `CURSOR_API_KEY`
+- an edit-only agent started with `env -i` and only the selected provider secret
 - deny rules for `git`, `gh`, `sudo`, `curl`, `wget`, `ssh`, and protected paths
 - trusted guard scripts copied from the base commit
 - a secret scan, path assertions, a final-newline check, and a dedicated branch prefix
@@ -47,6 +48,8 @@ merges and never pushes to the base branch.
    ```
 
 3. Edit `.factory/factory.config` and `.factory/verify.sh` in the target repo.
+   Leave `AGENT_PROVIDER=cursor` unless you intend to use Claude or Codex.
+   See [docs/PROVIDERS.md](docs/PROVIDERS.md).
 4. Open an install pull request, then complete the manual setup in
    [docs/ADOPTION.md](docs/ADOPTION.md).
 5. Run the Factory workflow with `dry_run: true`.
@@ -61,7 +64,7 @@ merges and never pushes to the base branch.
 | `scripts/install.sh` | First-time vendored install |
 | `scripts/upgrade.sh` | Upgrade kit-owned files |
 | `scripts/make-manifest.sh` | Regenerate `template/.factory/MANIFEST` |
-| `docs/` | Adoption, upgrade, and issue-writing guides |
+| `docs/` | Adoption, upgrade, provider, and issue-writing guides |
 
 Repo-owned files in a target repository are `.factory/factory.config`,
 `.factory/verify.sh`, and `.factory/holdout/`. Upgrades never overwrite them.
@@ -76,6 +79,8 @@ Repo-owned files in a target repository are `.factory/factory.config`,
   and `wget` are denied; package managers are not.
 - The Cursor CLI sandbox is disabled because it is unavailable on hosted Linux
   runners and untested on macOS.
+- Claude Code and Codex CLI sandbox and permission flags have been checked
+  against the pinned versions. Kit CI does not make paid provider API calls.
 - The ESLint `eol-last` rule is deprecated. Keep files ending with a newline.
 
 ## License

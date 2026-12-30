@@ -20,6 +20,23 @@ kit checkout into the target repository and opening a pull request.
 5. Open an upgrade pull request, run a Factory dry run after merge, and keep
    the previous version available for rollback.
 
+## 0.1.2 to 0.2.0
+
+`upgrade.sh` updates the Factory workflows, kit scripts, `VERSION`, and
+`MANIFEST`. It adds provider adapters under `.factory/scripts/agents/` and
+pinned installers for Claude Code and Codex. Repo-owned files stay unchanged.
+
+Cursor users need no config change. A `.factory/factory.config` that lacks
+`AGENT_PROVIDER` still runs the Cursor CLI with `CURSOR_API_KEY`, matching
+v0.1.2. Keep the existing `CURSOR_API_KEY` secret.
+
+To use Claude or Codex after the upgrade, add the matching secret, optionally
+set `AGENT_PROVIDER`, and optionally create the `agent:claude` or
+`agent:codex` labels. See [PROVIDERS.md](PROVIDERS.md). New Claude and Codex
+pins have kit defaults, so an upgraded Cursor config can select those
+providers later without rewriting every pin. Cursor CLI pins stay in the
+repo-owned config as before.
+
 ## 0.1.1 to 0.1.2
 
 `upgrade.sh` updates `.github/workflows/factory-verify.yml`,

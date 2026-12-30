@@ -24,8 +24,11 @@ Untrusted:
 - files edited by the agent
 - the patch artifact until `verify_patch` and trusted guards accept it
 
-The agent receives only `CURSOR_API_KEY`. Publish is the only job with contents
-and pull-request write permission, and it pushes only a prefixed branch.
+The agent receives only the selected provider secret: `CURSOR_API_KEY`,
+`ANTHROPIC_API_KEY`, or `OPENAI_API_KEY`. For Codex, the workflow maps
+`OPENAI_API_KEY` to `CODEX_API_KEY` only on the step that runs the agent.
+Publish is the only job with contents and pull-request write permission, and
+it pushes only a prefixed branch.
 
 Safety does not depend on hiding deny rules or scripts. Those controls are
 deterministic and reviewable. Secret values must still stay in each target

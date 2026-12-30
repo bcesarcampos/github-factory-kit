@@ -1,0 +1,71 @@
+# Choosing a coding agent
+
+Factory can run one coding agent per run:
+
+| Provider | Default | CLI | Secret |
+| --- | --- | --- | --- |
+| `cursor` | yes | Cursor CLI | `CURSOR_API_KEY` |
+| `claude` | no | Claude Code CLI | `ANTHROPIC_API_KEY` |
+| `codex` | no | OpenAI Codex CLI | `OPENAI_API_KEY` |
+
+Set the repository default in `.factory/factory.config`:
+
+```bash
+AGENT_PROVIDER=cursor
+```
+
+A config that lacks `AGENT_PROVIDER` behaves as `cursor`, matching v0.1.2.
+Existing Cursor installs can upgrade from 0.1.2 to 0.2.0 with no config change.
+
+## Per-issue override
+
+An authorized user may add one of these labels to an issue:
+
+- `agent:cursor`
+- `agent:claude`
+- `agent:codex`
+
+That label overrides `AGENT_PROVIDER` for the run. The Factory never applies
+labels. Unknown `agent:` labels, an unknown `AGENT_PROVIDER`, or more than one
+`agent:` label fail in `authorize` and dry-run with a clear error.
+
+Create the labels in the target repository before using them. Apply the
+provider label before or together with the `factory` trigger label. If you add
+the provider label after `factory`, dispatch Factory with the issue number.
+
+## Secrets
+
+Store only names in docs and config. Never commit secret values.
+
+Each run receives only the selected provider's secret:
+
+- `cursor` uses `CURSOR_API_KEY`
+- `claude` uses `ANTHROPIC_API_KEY`
+- `codex` uses `OPENAI_API_KEY`, mapped to `CODEX_API_KEY` only on the step
+  that runs the agent
+
+Do not set `OPENAI_API_KEY` or `CODEX_API_KEY` at GitHub Actions job level.
+The agent job still has no contents or pull-request write token. Publish stays
+a separate job.
+
+See [ADOPTION.md](ADOPTION.md) for repository setup and
+[../docs/.env.example](.env.example) for secret names.
+
+## Models and CLI pins
+
+| Provider | Model key | CLI pin |
+| --- | --- | --- |
+| `cursor` | `FACTORY_MODEL` | `CURSOR_CLI_VERSION` and SHA-256 pins |
+| `claude` | `CLAUDE_MODEL` | `CLAUDE_CLI_VERSION` and SHA-256 pins |
+| `codex` | `CODEX_MODEL` | `CODEX_CLI_VERSION` and SHA-256 pins |
+
+Installers download an exact version and fail closed if the SHA-256 does not
+match. Do not use `@latest`.
+
+Claude runs are also bounded by `CLAUDE_MAX_TURNS`.
+
+## Proof
+
+The Factory pull request proof lists provider, model, and CLI version for
+every provider. Secret scan, path guards, and holdout tests still run after
+the agent finishes, independent of provider.

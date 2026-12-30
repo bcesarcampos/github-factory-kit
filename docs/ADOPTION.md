@@ -30,6 +30,9 @@ Edit `.factory/factory.config`:
   `FACTORY_RUNNER_CONFIG`.
 - set `PROTECTED_PATH_REGEX` and optional `ALLOWED_PATH_REGEX`
 - confirm Cursor CLI version and SHA-256 pins for every OS/arch you will use
+- leave `AGENT_PROVIDER=cursor` unless this repository should default to
+  Claude or Codex. See [PROVIDERS.md](PROVIDERS.md).
+- if you select `claude` or `codex`, confirm that provider's model and CLI pins
 - leave `AUTHORIZED_USERS` empty to allow only the repository owner
 
 Edit `.factory/verify.sh` so it runs lint, typecheck, test, and build.
@@ -41,9 +44,14 @@ invoke those tests from `verify.sh`.
 
 These steps are not performed by the kit.
 
-1. Add the Actions secret `CURSOR_API_KEY`. Store the name in docs and config;
-   never commit the value.
+1. Add the Actions secret for the provider this repository will run:
+   `CURSOR_API_KEY` for `cursor`, `ANTHROPIC_API_KEY` for `claude`, or
+   `OPENAI_API_KEY` for `codex`. A Cursor-only install still needs only
+   `CURSOR_API_KEY`. Store names in docs and config; never commit the value.
+   See [PROVIDERS.md](PROVIDERS.md) and [.env.example](.env.example).
 2. Create the `factory` label, or the label named by `TRIGGER_LABEL`.
+   If humans will override the provider per issue, also create `agent:cursor`,
+   `agent:claude`, and `agent:codex`. The Factory never applies labels.
 3. In repository settings, allow GitHub Actions to create pull requests:
    Settings → Actions → General → Workflow permissions. Choose read and write
    permissions if your process uses that setting, and enable
@@ -64,9 +72,9 @@ These steps are not performed by the kit.
 
 ### Optional GitHub App token
 
-The default publish job uses `GITHUB_TOKEN`. That keeps the secret count at one
-(`CURSOR_API_KEY`) and requires manual approval of bot-created pull request
-workflows.
+The default publish job uses `GITHUB_TOKEN`. That keeps the provider secret
+count at one for a single-provider repository and requires manual approval of
+bot-created pull request workflows.
 
 A GitHub App installation token created only in the `publish` job can open pull
 requests that start CI without that approval. The tradeoff is operational: you
@@ -85,16 +93,20 @@ On the default branch, run **Actions → Factory → Run workflow**:
 - `dry_run`: true
 - `issue_number`: empty
 
-The dry run installs the pinned CLI, checks that `CURSOR_API_KEY` is present
-without printing it, runs a read-only prompt, and checks pull-request API and
-Git-over-HTTPS read access. It does not create a branch or pull request.
+The dry run installs the pinned CLI for the selected provider, checks that the
+matching secret is present without printing it, runs a read-only prompt, and
+checks pull-request API and Git-over-HTTPS read access. It does not create a
+branch or pull request. If you pass an issue number, `agent:` labels on that
+issue override `AGENT_PROVIDER`.
 
 ## 5. First task
 
 1. Open an issue from the Factory task template.
 2. Review the scope and acceptance criteria.
 3. An authorized user adds the `factory` label, or dispatches Factory with
-   `dry_run: false` and the issue number.
+   `dry_run: false` and the issue number. To override the repository default
+   agent, add exactly one of `agent:cursor`, `agent:claude`, or `agent:codex`
+   before the run starts.
 
 The workflow opens a pull request with a proof summary. Review it, approve CI,
 and merge manually if the change is acceptable.

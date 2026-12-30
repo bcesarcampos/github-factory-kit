@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       dry_run:
-        description: Validate CURSOR_API_KEY and PR readiness without modifying product code
+        description: Validate the selected provider secret and PR readiness without modifying product code
         required: true
         type: boolean
         default: true
@@ -30,10 +30,14 @@ jobs:
     # Actions variable FACTORY_RUNNER_AUTHORIZE.
     runs-on: ${{ vars.FACTORY_RUNNER_AUTHORIZE || 'ubuntu-latest' }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
     outputs:
       dry_run: ${{ steps.auth.outputs.dry_run }}
       issue_number: ${{ steps.auth.outputs.issue_number }}
       skip: ${{ steps.auth.outputs.skip }}
+      agent_provider: ${{ steps.auth.outputs.agent_provider }}
       runner_dry_run: ${{ steps.auth.outputs.runner_dry_run }}
       runner_implement: ${{ steps.auth.outputs.runner_implement }}
       runner_verify_patch: ${{ steps.auth.outputs.runner_verify_patch }}
@@ -58,6 +62,7 @@ jobs:
           DISPATCH_DRY_RUN: ${{ inputs.dry_run }}
           DISPATCH_ISSUE: ${{ inputs.issue_number }}
           EVENT_ISSUE: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
         run: bash .factory/scripts/authorize.sh
 
   dry-run:
@@ -74,13 +79,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Cursor CLI
-        run: bash .factory/scripts/install-cursor-cli.sh
+      - name: Install selected agent CLI
+        env:
+          FACTORY_AGENT_PROVIDER: ${{ needs.authorize.outputs.agent_provider }}
+        run: bash .factory/scripts/install-agent-cli.sh
       - name: Write user-level agent deny config
+        if: needs.authorize.outputs.agent_provider == 'cursor'
         env:
           CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
         run: bash .factory/scripts/write-agent-config.sh
       - name: Confirm CURSOR_API_KEY is present
+        if: needs.authorize.outputs.agent_provider == 'cursor'
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: |
@@ -90,14 +99,74 @@ jobs:
             exit 1
           fi
           echo "CURSOR_API_KEY is present."
-      - name: Check CLI version and authenticate with a read-only prompt
+      - name: Confirm ANTHROPIC_API_KEY is present
+        if: needs.authorize.outputs.agent_provider == 'claude'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANTHROPIC_API_KEY}" ]]; then
+            echo "ANTHROPIC_API_KEY is not configured."
+            exit 1
+          fi
+          echo "ANTHROPIC_API_KEY is present."
+      - name: Check Cursor CLI version and authenticate with a read-only prompt
+        if: needs.authorize.outputs.agent_provider == 'cursor'
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+          FACTORY_AGENT_PROVIDER: cursor
         run: |
           set -euo pipefail
           export PATH="${HOME}/.local/bin:${PATH}"
           agent --version
+          cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
+          You are validating Factory authentication. Do not modify any files.
+          Reply with only this JSON object and no markdown:
+          {"ok":true,"check":"factory-dry-run"}
+          EOF
+          bash .factory/scripts/run-agent.sh dry-run \
+            "${RUNNER_TEMP}/dry-run-prompt.txt" \
+            "${RUNNER_TEMP}/dry-run-result.json"
+          jq -e '.result' "${RUNNER_TEMP}/dry-run-result.json" >/dev/null
+          echo "Dry-run agent JSON accepted."
+      - name: Check Claude CLI version and authenticate with a read-only prompt
+        if: needs.authorize.outputs.agent_provider == 'claude'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FACTORY_AGENT_PROVIDER: claude
+        run: |
+          set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          claude --version
+          cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
+          You are validating Factory authentication. Do not modify any files.
+          Reply with only this JSON object and no markdown:
+          {"ok":true,"check":"factory-dry-run"}
+          EOF
+          bash .factory/scripts/run-agent.sh dry-run \
+            "${RUNNER_TEMP}/dry-run-prompt.txt" \
+            "${RUNNER_TEMP}/dry-run-result.json"
+          jq -e '.result' "${RUNNER_TEMP}/dry-run-result.json" >/dev/null
+          echo "Dry-run agent JSON accepted."
+      - name: Check Codex CLI version and authenticate with a read-only prompt
+        if: needs.authorize.outputs.agent_provider == 'codex'
+        env:
+          # Map the repository secret only on this agent step. Do not set
+          # OPENAI_API_KEY or CODEX_API_KEY at job level.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FACTORY_AGENT_PROVIDER: codex
+        run: |
+          set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          if [[ -z "${OPENAI_API_KEY}" ]]; then
+            echo "OPENAI_API_KEY is not configured."
+            exit 1
+          fi
+          echo "OPENAI_API_KEY is present."
+          export CODEX_API_KEY="${OPENAI_API_KEY}"
+          unset OPENAI_API_KEY
+          codex --version
           cat > "${RUNNER_TEMP}/dry-run-prompt.txt" <<'EOF'
           You are validating Factory authentication. Do not modify any files.
           Reply with only this JSON object and no markdown:
@@ -151,8 +220,10 @@ jobs:
           fetch-depth: 0
       - name: Run repository setup
         run: bash .factory/scripts/run-setup.sh
-      - name: Install Cursor CLI
-        run: bash .factory/scripts/install-cursor-cli.sh
+      - name: Install selected agent CLI
+        env:
+          FACTORY_AGENT_PROVIDER: ${{ needs.authorize.outputs.agent_provider }}
+        run: bash .factory/scripts/install-agent-cli.sh
       - name: Prepare factory branch locally
         id: meta
         env:
@@ -170,6 +241,7 @@ jobs:
           BASE_SHA: ${{ steps.meta.outputs.base_sha }}
         run: bash .factory/scripts/copy-trusted-scripts.sh "${RUNNER_TEMP}/trusted-scripts" "${BASE_SHA}"
       - name: Write user-level agent deny config
+        if: needs.authorize.outputs.agent_provider == 'cursor'
         env:
           CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
         run: bash "${RUNNER_TEMP}/trusted-scripts/write-agent-config.sh"
@@ -179,18 +251,58 @@ jobs:
           ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
         run: |
           set -euo pipefail
-          gh issue view "${ISSUE_NUMBER}" --json number,title,body,url \
+          gh issue view "${ISSUE_NUMBER}" --json number,title,body,url,labels \
             > "${RUNNER_TEMP}/issue.json"
           jq -r '"# " + .title + "\n\n" + (.body // "")' "${RUNNER_TEMP}/issue.json" \
             > "${RUNNER_TEMP}/issue.md"
-      - name: Run agent rounds
+          jq -r '.labels[].name' "${RUNNER_TEMP}/issue.json" \
+            > "${RUNNER_TEMP}/issue-labels.txt"
+      - name: Run Cursor agent rounds
+        if: needs.authorize.outputs.agent_provider == 'cursor'
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           CURSOR_CONFIG_DIR: ${{ runner.temp }}/cursor-factory-config
+          FACTORY_AGENT_PROVIDER: cursor
           ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
           BASE_SHA: ${{ steps.meta.outputs.base_sha }}
         run: |
           set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/implement-rounds.sh" \
+            "${ISSUE_NUMBER}" \
+            "${BASE_SHA}" \
+            "${RUNNER_TEMP}/trusted-scripts" \
+            "${RUNNER_TEMP}/issue.md"
+      - name: Run Claude agent rounds
+        if: needs.authorize.outputs.agent_provider == 'claude'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FACTORY_AGENT_PROVIDER: claude
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+          BASE_SHA: ${{ steps.meta.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          bash "${RUNNER_TEMP}/trusted-scripts/implement-rounds.sh" \
+            "${ISSUE_NUMBER}" \
+            "${BASE_SHA}" \
+            "${RUNNER_TEMP}/trusted-scripts" \
+            "${RUNNER_TEMP}/issue.md"
+      - name: Run Codex agent rounds
+        if: needs.authorize.outputs.agent_provider == 'codex'
+        env:
+          # Map the repository secret only on this agent step. Do not set
+          # OPENAI_API_KEY or CODEX_API_KEY at job level.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FACTORY_AGENT_PROVIDER: codex
+          ISSUE_NUMBER: ${{ needs.authorize.outputs.issue_number }}
+          BASE_SHA: ${{ steps.meta.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OPENAI_API_KEY}" ]]; then
+            echo "OPENAI_API_KEY is not configured."
+            exit 1
+          fi
+          export CODEX_API_KEY="${OPENAI_API_KEY}"
+          unset OPENAI_API_KEY
           bash "${RUNNER_TEMP}/trusted-scripts/implement-rounds.sh" \
             "${ISSUE_NUMBER}" \
             "${BASE_SHA}" \

@@ -14,7 +14,7 @@
 
    ```bash
    shellcheck -x scripts/*.sh template/.factory/verify.sh
-   shellcheck -x -P template/.factory/scripts template/.factory/scripts/*.sh
+   shellcheck -x -P template/.factory/scripts -P template/.factory/scripts/agents template/.factory/scripts/*.sh template/.factory/scripts/agents/*.sh
    shellcheck -x -P tests tests/*.sh
    bash tests/run.sh
    bash scripts/check-manifest.sh

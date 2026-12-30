@@ -55,11 +55,23 @@ factory_config_path() {
 }
 
 factory_apply_defaults() {
+  AGENT_PROVIDER="${AGENT_PROVIDER:-cursor}"
   FACTORY_MODEL="${FACTORY_MODEL:-composer-2.5}"
   CURSOR_CLI_VERSION="${CURSOR_CLI_VERSION:-}"
   CURSOR_CLI_SHA256_LINUX_X64="${CURSOR_CLI_SHA256_LINUX_X64:-}"
   CURSOR_CLI_SHA256_LINUX_ARM64="${CURSOR_CLI_SHA256_LINUX_ARM64:-}"
   CURSOR_CLI_SHA256_DARWIN_ARM64="${CURSOR_CLI_SHA256_DARWIN_ARM64:-}"
+  CLAUDE_MODEL="${CLAUDE_MODEL:-sonnet}"
+  CLAUDE_CLI_VERSION="${CLAUDE_CLI_VERSION:-2.1.352}"
+  CLAUDE_CLI_SHA256_LINUX_X64="${CLAUDE_CLI_SHA256_LINUX_X64:-8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa}"
+  CLAUDE_CLI_SHA256_LINUX_ARM64="${CLAUDE_CLI_SHA256_LINUX_ARM64:-c8cb45c2b0d99c8ff8c8d5c82bee3164a367da500de74635afb656278edf8588}"
+  CLAUDE_CLI_SHA256_DARWIN_ARM64="${CLAUDE_CLI_SHA256_DARWIN_ARM64:-366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148}"
+  CLAUDE_MAX_TURNS="${CLAUDE_MAX_TURNS:-40}"
+  CODEX_MODEL="${CODEX_MODEL:-gpt-6.2-sol}"
+  CODEX_CLI_VERSION="${CODEX_CLI_VERSION:-0.180.0}"
+  CODEX_CLI_SHA256_LINUX_X64="${CODEX_CLI_SHA256_LINUX_X64:-2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2}"
+  CODEX_CLI_SHA256_LINUX_ARM64="${CODEX_CLI_SHA256_LINUX_ARM64:-bb96fb69894e0047233cb116a231cb14048c48245dd3a78cc4133925e5c580d8}"
+  CODEX_CLI_SHA256_DARWIN_ARM64="${CODEX_CLI_SHA256_DARWIN_ARM64:-5f97f7d00c22de7823bfd2da5561a0f76c444749b7b0917fd6ffaa33831934b1}"
   RUNNER_AUTHORIZE="${RUNNER_AUTHORIZE:-ubuntu-latest}"
   RUNNER_DRY_RUN="${RUNNER_DRY_RUN:-ubuntu-latest}"
   RUNNER_IMPLEMENT="${RUNNER_IMPLEMENT:-ubuntu-latest}"
@@ -81,18 +93,30 @@ factory_apply_defaults() {
   TIMEOUT_VERIFY_PATCH="${TIMEOUT_VERIFY_PATCH:-20}"
   TIMEOUT_PUBLISH="${TIMEOUT_PUBLISH:-15}"
   TIMEOUT_VERIFY="${TIMEOUT_VERIFY:-20}"
-  SENSITIVE_ENV_NAMES="${SENSITIVE_ENV_NAMES:-CURSOR_API_KEY,GITHUB_TOKEN,GH_TOKEN}"
+  SENSITIVE_ENV_NAMES="${SENSITIVE_ENV_NAMES:-CURSOR_API_KEY,ANTHROPIC_API_KEY,OPENAI_API_KEY,CODEX_API_KEY,GITHUB_TOKEN,GH_TOKEN}"
 }
 
 factory_load_config() {
   local config_file line key value
   config_file="$(factory_config_path)"
 
+  AGENT_PROVIDER=""
   FACTORY_MODEL=""
   CURSOR_CLI_VERSION=""
   CURSOR_CLI_SHA256_LINUX_X64=""
   CURSOR_CLI_SHA256_LINUX_ARM64=""
   CURSOR_CLI_SHA256_DARWIN_ARM64=""
+  CLAUDE_MODEL=""
+  CLAUDE_CLI_VERSION=""
+  CLAUDE_CLI_SHA256_LINUX_X64=""
+  CLAUDE_CLI_SHA256_LINUX_ARM64=""
+  CLAUDE_CLI_SHA256_DARWIN_ARM64=""
+  CLAUDE_MAX_TURNS=""
+  CODEX_MODEL=""
+  CODEX_CLI_VERSION=""
+  CODEX_CLI_SHA256_LINUX_X64=""
+  CODEX_CLI_SHA256_LINUX_ARM64=""
+  CODEX_CLI_SHA256_DARWIN_ARM64=""
   RUNNER_AUTHORIZE=""
   RUNNER_DRY_RUN=""
   RUNNER_IMPLEMENT=""
@@ -127,7 +151,7 @@ factory_load_config() {
     key="${BASH_REMATCH[1]}"
     value="$(factory_unquote "${BASH_REMATCH[2]}")"
     case "${key}" in
-      FACTORY_MODEL|CURSOR_CLI_VERSION|CURSOR_CLI_SHA256_LINUX_X64|CURSOR_CLI_SHA256_LINUX_ARM64|CURSOR_CLI_SHA256_DARWIN_ARM64|RUNNER_AUTHORIZE|RUNNER_DRY_RUN|RUNNER_IMPLEMENT|RUNNER_VERIFY_PATCH|RUNNER_PUBLISH|RUNNER_VERIFY|SETUP_COMMAND|VERIFY_SCRIPT|PROTECTED_PATH_REGEX|ALLOWED_PATH_REGEX|BRANCH_PREFIX|BASE_BRANCH|TRIGGER_LABEL|AUTHORIZED_USERS|MAX_AGENT_ROUNDS|TIMEOUT_AUTHORIZE|TIMEOUT_DRY_RUN|TIMEOUT_IMPLEMENT|TIMEOUT_VERIFY_PATCH|TIMEOUT_PUBLISH|TIMEOUT_VERIFY|SENSITIVE_ENV_NAMES)
+      AGENT_PROVIDER|FACTORY_MODEL|CURSOR_CLI_VERSION|CURSOR_CLI_SHA256_LINUX_X64|CURSOR_CLI_SHA256_LINUX_ARM64|CURSOR_CLI_SHA256_DARWIN_ARM64|CLAUDE_MODEL|CLAUDE_CLI_VERSION|CLAUDE_CLI_SHA256_LINUX_X64|CLAUDE_CLI_SHA256_LINUX_ARM64|CLAUDE_CLI_SHA256_DARWIN_ARM64|CLAUDE_MAX_TURNS|CODEX_MODEL|CODEX_CLI_VERSION|CODEX_CLI_SHA256_LINUX_X64|CODEX_CLI_SHA256_LINUX_ARM64|CODEX_CLI_SHA256_DARWIN_ARM64|RUNNER_AUTHORIZE|RUNNER_DRY_RUN|RUNNER_IMPLEMENT|RUNNER_VERIFY_PATCH|RUNNER_PUBLISH|RUNNER_VERIFY|SETUP_COMMAND|VERIFY_SCRIPT|PROTECTED_PATH_REGEX|ALLOWED_PATH_REGEX|BRANCH_PREFIX|BASE_BRANCH|TRIGGER_LABEL|AUTHORIZED_USERS|MAX_AGENT_ROUNDS|TIMEOUT_AUTHORIZE|TIMEOUT_DRY_RUN|TIMEOUT_IMPLEMENT|TIMEOUT_VERIFY_PATCH|TIMEOUT_PUBLISH|TIMEOUT_VERIFY|SENSITIVE_ENV_NAMES)
         ;;
       *)
         echo "Unknown config key in ${config_file}: ${key}" >&2
@@ -149,6 +173,14 @@ factory_load_config() {
   fi
   if [[ "${BRANCH_PREFIX}" != */ ]]; then
     echo "BRANCH_PREFIX must end with '/'." >&2
+    return 1
+  fi
+  if ! factory_is_known_provider "${AGENT_PROVIDER}"; then
+    echo "Unknown AGENT_PROVIDER '${AGENT_PROVIDER}'. Use cursor, claude, or codex." >&2
+    return 1
+  fi
+  if [[ ! "${CLAUDE_MAX_TURNS}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "CLAUDE_MAX_TURNS must be a positive integer." >&2
     return 1
   fi
 }
@@ -222,7 +254,7 @@ factory_assert_paths() {
 
 factory_unset_secrets() {
   local name
-  unset CURSOR_API_KEY GITHUB_TOKEN GH_TOKEN || true
+  unset CURSOR_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GITHUB_TOKEN GH_TOKEN || true
   IFS=',' read -r -a _factory_secret_names <<< "${SENSITIVE_ENV_NAMES}"
   for name in "${_factory_secret_names[@]}"; do
     name="$(factory_trim "${name}")"
@@ -230,6 +262,149 @@ factory_unset_secrets() {
       unset "${name}" || true
     fi
   done
+}
+
+factory_is_known_provider() {
+  case "$1" in
+    cursor|claude|codex) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+factory_provider_model() {
+  case "$1" in
+    cursor) printf '%s' "${FACTORY_MODEL}" ;;
+    claude) printf '%s' "${CLAUDE_MODEL}" ;;
+    codex) printf '%s' "${CODEX_MODEL}" ;;
+    *)
+      echo "Unknown agent provider: $1" >&2
+      return 1
+      ;;
+  esac
+}
+
+factory_provider_cli_version() {
+  case "$1" in
+    cursor) printf '%s' "${CURSOR_CLI_VERSION}" ;;
+    claude) printf '%s' "${CLAUDE_CLI_VERSION}" ;;
+    codex) printf '%s' "${CODEX_CLI_VERSION}" ;;
+    *)
+      echo "Unknown agent provider: $1" >&2
+      return 1
+      ;;
+  esac
+}
+
+factory_provider_secret_name() {
+  case "$1" in
+    cursor) printf '%s' "CURSOR_API_KEY" ;;
+    claude) printf '%s' "ANTHROPIC_API_KEY" ;;
+    codex) printf '%s' "OPENAI_API_KEY" ;;
+    *)
+      echo "Unknown agent provider: $1" >&2
+      return 1
+      ;;
+  esac
+}
+
+factory_now_ms() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import time; print(int(time.time() * 1000))'
+  else
+    echo $(( $(date +%s) * 1000 ))
+  fi
+}
+
+# Resolve the provider for this run. ISSUE_LABELS is a newline-separated list.
+# A missing AGENT_PROVIDER key defaults to cursor. One agent:<provider> label
+# overrides the repo default. Unknown providers and multiple agent: labels fail.
+factory_resolve_provider() {
+  local default_provider label provider
+  local matches=()
+  default_provider="${AGENT_PROVIDER:-cursor}"
+  if ! factory_is_known_provider "${default_provider}"; then
+    echo "Unknown AGENT_PROVIDER '${default_provider}'. Use cursor, claude, or codex." >&2
+    return 1
+  fi
+
+  if [[ -n "${ISSUE_LABELS:-}" ]]; then
+    while IFS= read -r label || [[ -n "${label}" ]]; do
+      label="$(factory_trim "${label}")"
+      [[ -z "${label}" ]] && continue
+      if [[ "${label}" == agent:* ]]; then
+        provider="${label#agent:}"
+        if ! factory_is_known_provider "${provider}"; then
+          echo "Unknown agent label '${label}'. Use agent:cursor, agent:claude, or agent:codex." >&2
+          return 1
+        fi
+        matches+=("${provider}")
+      fi
+    done <<< "${ISSUE_LABELS}"
+  fi
+
+  if [[ "${#matches[@]}" -gt 1 ]]; then
+    echo "Multiple agent: labels are set (${matches[*]}). Apply only one of agent:cursor, agent:claude, or agent:codex." >&2
+    return 1
+  fi
+  if [[ "${#matches[@]}" -eq 1 ]]; then
+    printf '%s' "${matches[0]}"
+    return 0
+  fi
+  printf '%s' "${default_provider}"
+}
+
+factory_require_provider_secret() {
+  local provider="$1"
+  case "${provider}" in
+    cursor)
+      if [[ -z "${CURSOR_API_KEY:-}" ]]; then
+        echo "CURSOR_API_KEY is not set." >&2
+        return 1
+      fi
+      ;;
+    claude)
+      if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
+        echo "ANTHROPIC_API_KEY is not set." >&2
+        return 1
+      fi
+      ;;
+    codex)
+      if [[ -z "${CODEX_API_KEY:-}" && -z "${OPENAI_API_KEY:-}" ]]; then
+        echo "OPENAI_API_KEY is not set." >&2
+        return 1
+      fi
+      ;;
+    *)
+      echo "Unknown agent provider: ${provider}" >&2
+      return 1
+      ;;
+  esac
+}
+
+factory_provider_sha256() {
+  local provider="$1"
+  local os="$2"
+  local arch="$3"
+  local key=""
+  case "${provider}" in
+    cursor) key="CURSOR_CLI_SHA256" ;;
+    claude) key="CLAUDE_CLI_SHA256" ;;
+    codex) key="CODEX_CLI_SHA256" ;;
+    *)
+      echo "Unknown agent provider: ${provider}" >&2
+      return 1
+      ;;
+  esac
+  case "${os}/${arch}" in
+    linux/x64) key="${key}_LINUX_X64" ;;
+    linux/arm64) key="${key}_LINUX_ARM64" ;;
+    darwin/arm64) key="${key}_DARWIN_ARM64" ;;
+    *)
+      echo "No SHA-256 pin is configured for ${os}/${arch}." >&2
+      return 1
+      ;;
+  esac
+  printf '%s' "${!key}"
 }
 
 factory_cli_platform() {
@@ -256,17 +431,7 @@ factory_cli_platform() {
 }
 
 factory_cli_sha256() {
-  local os="$1"
-  local arch="$2"
-  case "${os}/${arch}" in
-    linux/x64) printf '%s' "${CURSOR_CLI_SHA256_LINUX_X64}" ;;
-    linux/arm64) printf '%s' "${CURSOR_CLI_SHA256_LINUX_ARM64}" ;;
-    darwin/arm64) printf '%s' "${CURSOR_CLI_SHA256_DARWIN_ARM64}" ;;
-    *)
-      echo "No SHA-256 pin is configured for ${os}/${arch}." >&2
-      return 1
-      ;;
-  esac
+  factory_provider_sha256 cursor "$1" "$2"
 }
 
 factory_is_placeholder_sha() {

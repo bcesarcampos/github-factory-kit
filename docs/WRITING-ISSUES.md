@@ -57,3 +57,7 @@ stay in `.factory/holdout/` and are not described in detail in the issue.
 
 An authorized user reviews the issue, then adds the `factory` label. The label
 is the start signal, not a substitute for a scoped spec.
+
+To run a different agent than the repository default, add exactly one of
+`agent:cursor`, `agent:claude`, or `agent:codex` before the Factory starts.
+Do not add more than one `agent:` label. The Factory never applies labels.

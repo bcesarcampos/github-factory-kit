@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           shellcheck -x scripts/*.sh template/.factory/verify.sh
-          shellcheck -x -P template/.factory/scripts template/.factory/scripts/*.sh
+          shellcheck -x -P template/.factory/scripts -P template/.factory/scripts/agents template/.factory/scripts/*.sh template/.factory/scripts/agents/*.sh
           shellcheck -x -P tests tests/*.sh
 
       - name: Run kit tests
