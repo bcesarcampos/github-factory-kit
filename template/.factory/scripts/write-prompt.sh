@@ -48,6 +48,6 @@ fi
     echo
     echo "The previous round failed local verification. Fix the failures below."
     echo
-    cat "${FAILURE_LOG}"
+    factory_write_retry_log "${FAILURE_LOG}"
   fi
 } > "${OUTPUT_FILE}"

@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.2
+
+- Treat a failed protected-path, final-newline, or verify check as a failed
+  agent round, skip the expensive verify when an earlier guard already failed,
+  and retry up to `MAX_AGENT_ROUNDS`. The retry prompt includes the message of
+  the check that failed.
+- After each agent round, append one newline to changed or new non-empty text
+  files that lack it. Binary files, symlinks, deleted files, empty files,
+  unchanged files, and paths the agent may not change are left untouched. The
+  final-newline guard still fails on anything left over.
+- Bound the failure log copied into a retry prompt to 65536 bytes, keep the
+  guard messages, unique `error:` lines from the whole log, and the end of the
+  log, and say in the prompt that the log was shortened. Each of those blocks
+  has its own line and byte cap. The job output still prints the full log.
+
 ## v0.3.1
 
 - Scan both legacy `AIza` Google API keys and current AI Studio

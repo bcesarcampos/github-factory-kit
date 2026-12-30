@@ -544,3 +544,227 @@ factory_assert_cli_pin() {
     return 1
   fi
 }
+
+# Parse git --numstat -z records, including rename triples.
+# Format: added TAB deleted TAB path NUL
+# Rename: added TAB deleted TAB NUL old NUL new NUL
+factory_parse_numstat_z() {
+  local record added deleted path rest
+  while IFS= read -r -d '' record; do
+    added="${record%%$'\t'*}"
+    rest="${record#*$'\t'}"
+    deleted="${rest%%$'\t'*}"
+    path="${rest#*$'\t'}"
+    if [[ -z "${path}" ]]; then
+      IFS= read -r -d '' _old || true
+      IFS= read -r -d '' path || true
+    fi
+    printf '%s\t%s\t%s\n' "${added}" "${deleted}" "${path}"
+  done
+}
+
+factory_collect_numstat() {
+  local base_ref="$1"
+  local head_ref="$2"
+  git diff --numstat -z --diff-filter=d "${base_ref}...${head_ref}" | factory_parse_numstat_z
+  git diff --numstat -z --diff-filter=d "${base_ref}" | factory_parse_numstat_z
+  git diff --cached --numstat -z --diff-filter=d "${base_ref}" | factory_parse_numstat_z
+
+  local path status
+  while IFS= read -r -d '' path; do
+    [[ -z "${path}" ]] && continue
+    set +e
+    git diff --no-index --numstat -z -- /dev/null "${path}" | factory_parse_numstat_z
+    status=$?
+    set -e
+    # --no-index exits 1 when the files differ, which is expected for a new file.
+    if [[ "${status}" -gt 1 ]]; then
+      echo "Could not inspect untracked file: ${path}" >&2
+      return 1
+    fi
+  done < <(git ls-files --others --exclude-standard -z)
+}
+
+factory_path_in_list() {
+  local needle="$1"
+  local item
+  shift
+  for item in "$@"; do
+    if [[ "${item}" == "${needle}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+factory_file_ends_with_newline() {
+  local file="$1"
+  local last
+  last="$(tail -c 1 -- "${file}" | od -An -tu1 | tr -d '[:space:]')"
+  [[ "${last}" == "10" ]]
+}
+
+# Copy at most max_lines complete lines and max_bytes from the start of a log.
+factory_retry_log_clip_head() {
+  local log="$1"
+  local max_lines="$2"
+  local max_bytes="$3"
+  awk -v max_lines="${max_lines}" -v max_bytes="${max_bytes}" '
+    BEGIN { bytes = 0; lines = 0 }
+    {
+      if (lines >= max_lines) exit
+      add = length($0) + 1
+      if (bytes + add > max_bytes) exit
+      print
+      lines++
+      bytes += add
+    }
+  ' "${log}"
+}
+
+# Copy the end of a log, limited by lines and bytes. BSD tail is enough here.
+factory_retry_log_clip_tail() {
+  local log="$1"
+  local max_lines="$2"
+  local max_bytes="$3"
+  local tmp size
+  tmp="$(mktemp)"
+  tail -n "${max_lines}" -- "${log}" > "${tmp}"
+  size="$(wc -c < "${tmp}" | tr -d '[:space:]')"
+  if [[ "${size}" -le "${max_bytes}" ]]; then
+    cat "${tmp}"
+  else
+    tail -c "${max_bytes}" -- "${tmp}"
+  fi
+  rm -f "${tmp}"
+}
+
+# Collect unique lines that contain "error:" (any case), in order. A log with
+# no matches must not fail under set -e or pipefail.
+factory_retry_log_collect_errors() {
+  local log="$1"
+  local out="$2"
+  local status
+  set +e
+  grep -i -e 'error:' -- "${log}" > "${out}"
+  status=$?
+  set -e
+  if [[ "${status}" -eq 0 || "${status}" -eq 1 ]]; then
+    return 0
+  fi
+  echo "Could not scan the previous-round log for error lines." >&2
+  return 1
+}
+
+# Keep the first unique error lines, each truncated, within a line and byte cap.
+factory_retry_log_clip_errors() {
+  local src="$1"
+  local max_lines="$2"
+  local max_bytes="$3"
+  local max_line="$4"
+  awk -v max_lines="${max_lines}" -v max_bytes="${max_bytes}" -v max_line="${max_line}" '
+    {
+      if (seen[$0]++) next
+      line = $0
+      if (length(line) > max_line) line = substr(line, 1, max_line)
+      add = length(line) + 1
+      if (count >= max_lines) exit
+      if (bytes + add > max_bytes) exit
+      print line
+      count++
+      bytes += add
+    }
+  ' "${src}"
+}
+
+# Bound the previous-round log copied into a retry prompt. Keep the start so
+# guard messages survive, keep unique error: lines from the whole log, and keep
+# the end. Each block has its own line and byte cap so none can crowd out the
+# others. The job still prints the full log.
+factory_write_retry_log() {
+  local log="$1"
+  local max_bytes=65536
+  local head_lines=80
+  local head_bytes=8192
+  local error_lines=40
+  local error_bytes=12288
+  local error_line_max=240
+  local tail_lines=400
+  local tail_min_bytes=16384
+  local size head_size error_size tail_bytes marker_bytes
+  local head_file error_raw error_file tail_file
+  size="$(wc -c < "${log}" | tr -d '[:space:]')"
+  if [[ "${size}" -le "${max_bytes}" ]]; then
+    cat "${log}"
+    return 0
+  fi
+
+  head_file="$(mktemp)"
+  error_raw="$(mktemp)"
+  error_file="$(mktemp)"
+  tail_file="$(mktemp)"
+
+  factory_retry_log_clip_head "${log}" "${head_lines}" "${head_bytes}" > "${head_file}"
+  factory_retry_log_collect_errors "${log}" "${error_raw}"
+  factory_retry_log_clip_errors "${error_raw}" "${error_lines}" "${error_bytes}" "${error_line_max}" > "${error_file}"
+
+  head_size="$(wc -c < "${head_file}" | tr -d '[:space:]')"
+  error_size="$(wc -c < "${error_file}" | tr -d '[:space:]')"
+  marker_bytes=80
+  tail_bytes=$((max_bytes - head_size - error_size - marker_bytes))
+  if [[ "${tail_bytes}" -lt "${tail_min_bytes}" ]]; then
+    tail_bytes="${tail_min_bytes}"
+  fi
+  factory_retry_log_clip_tail "${log}" "${tail_lines}" "${tail_bytes}" > "${tail_file}"
+
+  echo "The previous round log was shortened to ${max_bytes} bytes. The full log was printed in the job output."
+  echo
+  cat "${head_file}"
+  printf '\n[... log shortened ...]\n'
+  if [[ -s "${error_file}" ]]; then
+    printf '[... error lines ...]\n'
+    cat "${error_file}"
+  fi
+  printf '[... end of log ...]\n'
+  cat "${tail_file}"
+
+  rm -f "${head_file}" "${error_raw}" "${error_file}" "${tail_file}"
+}
+
+# Print NUL-delimited paths of added or modified non-empty text files that do
+# not end with a newline. Binary files, symlinks, deleted files, empty files,
+# and unchanged files are omitted.
+factory_newline_offenders() {
+  local base_ref="$1"
+  local head_ref="${2:-HEAD}"
+  local added deleted path
+  local binary_paths=()
+  local candidate_paths=()
+
+  while IFS=$'\t' read -r added deleted path; do
+    [[ -z "${path}" ]] && continue
+    if ! factory_path_in_list "${path}" "${candidate_paths[@]+"${candidate_paths[@]}"}"; then
+      candidate_paths+=("${path}")
+    fi
+    if [[ "${added}" == "-" && "${deleted}" == "-" ]]; then
+      if ! factory_path_in_list "${path}" "${binary_paths[@]+"${binary_paths[@]}"}"; then
+        binary_paths+=("${path}")
+      fi
+    fi
+  done < <(factory_collect_numstat "${base_ref}" "${head_ref}")
+
+  for path in "${candidate_paths[@]+"${candidate_paths[@]}"}"; do
+    if factory_path_in_list "${path}" "${binary_paths[@]+"${binary_paths[@]}"}"; then
+      continue
+    fi
+    if [[ ! -f "${path}" || -L "${path}" ]]; then
+      continue
+    fi
+    if [[ ! -s "${path}" ]]; then
+      continue
+    fi
+    if ! factory_file_ends_with_newline "${path}"; then
+      printf '%s\0' "${path}"
+    fi
+  done
+}
