@@ -145,25 +145,34 @@ run_cli edit-then-ls
 jq -e '.denied_actions[0].action == "command"' "${dump_dir}/edit-then-ls/stdout.json" >/dev/null \
   || fail "edit-then-ls must record the denied ls command"
 
+run_adapter() {
+  local tmpdir="$1"
+  local outfile="$2"
+  local base_url="${3:-}"
+  mkdir -p "${tmpdir}"
+  (
+    cd "${target}"
+    env \
+      HOME="${home_dir}" \
+      PATH="${home_dir}/.local/bin:/usr/bin:/bin" \
+      TMPDIR="${tmpdir}" \
+      GITHUB_WORKSPACE="${target}" \
+      FACTORY_AGENT_PROVIDER=gemini \
+      GEMINI_API_KEY="${fake_gemini_key}" \
+      GEMINI_CONFIG_DIR="${home_dir}/.gemini-config" \
+      GOOGLE_GEMINI_BASE_URL="${base_url}" \
+      bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${outfile}"
+  )
+}
+
 # Drive the same allowed edit through the Factory adapter. The adapter must
 # ignore GOOGLE_GEMINI_BASE_URL, so the mock must receive no requests.
 rm -f "${target}/allowed.txt"
 adapter_logs="${dump_dir}/adapter-endpoint/logs"
 start_mock allowed-edit "${adapter_logs}"
 set +e
-(
-  cd "${target}"
-  export HOME="${home_dir}"
-  export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
-  export TMPDIR="${dump_dir}/adapter-endpoint"
-  mkdir -p "${TMPDIR}"
-  export GITHUB_WORKSPACE="${target}"
-  export FACTORY_AGENT_PROVIDER=gemini
-  export GEMINI_API_KEY="${fake_gemini_key}"
-  export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
-  export GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:${port}"
-  bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/adapter-endpoint.json"
-) > "${dump_dir}/adapter-endpoint.out" 2>&1
+run_adapter "${dump_dir}/adapter-endpoint" "${dump_dir}/adapter-endpoint.json" "http://127.0.0.1:${port}" \
+  > "${dump_dir}/adapter-endpoint.out" 2>&1
 adapter_status=$?
 set -e
 stop_mock
@@ -199,38 +208,15 @@ EOF
 }
 
 stub_cli "${dump_dir}/edit-then-ls/stdout.json" "${dump_dir}/edit-then-ls/stderr.txt"
-(
-  cd "${target}"
-  export HOME="${home_dir}"
-  export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
-  export TMPDIR="${dump_dir}"
-  export GITHUB_WORKSPACE="${target}"
-  export FACTORY_AGENT_PROVIDER=gemini
-  export GEMINI_API_KEY="${fake_gemini_key}"
-  export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
-  bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/adapter-edit-then-ls.json"
-) || fail "adapter must accept a real CLI run that edited a file and then had ls denied"
+run_adapter "${dump_dir}" "${dump_dir}/adapter-edit-then-ls.json" \
+  || fail "adapter must accept a real CLI run that edited a file and then had ls denied"
 
 cid_github="$(jq -r '.conversation_id' "${dump_dir}/denied-github/stdout.json")"
 stub_cli "${dump_dir}/denied-github/stdout.json" "${dump_dir}/denied-github/stderr.txt"
-if (
-  cd "${target}"
-  export HOME="${home_dir}"
-  export PATH="${home_dir}/.local/bin:/usr/bin:/bin"
-  export TMPDIR="${dump_dir}"
-  export GITHUB_WORKSPACE="${target}"
-  export FACTORY_AGENT_PROVIDER=gemini
-  export GEMINI_API_KEY="${fake_gemini_key}"
-  export GEMINI_CONFIG_DIR="${home_dir}/.gemini-config"
-  bash .factory/scripts/run-agent.sh implement "${dump_dir}/prompt.txt" "${dump_dir}/adapter-denied-github.json"
-); then
+if run_adapter "${dump_dir}" "${dump_dir}/adapter-denied-github.json"; then
   fail "adapter must fail when the real CLI blocked every edit"
 fi
 [[ -d "${home_dir}/.gemini/antigravity-cli/brain/${cid_github}" ]] \
   || fail "real CLI must leave a conversation transcript for the denied .github write"
-
-# Restore PATH/HOME before finishing.
-export HOME="${ORIG_HOME}"
-export PATH="${ORIG_PATH}"
 
 pass "pinned Antigravity CLI permission behaviour matches the adapter denial rules"
